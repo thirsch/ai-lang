@@ -1,0 +1,4 @@
+@hello;
+
+greet(name:S):S="Hello, "++name++"!";
+#greet("World")="Hello, World!";

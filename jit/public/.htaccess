@@ -1,0 +1,5 @@
+DirectoryIndex index.php
+RewriteEngine On
+RewriteRule ^health\.php$ - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization},END]
+RewriteRule ^index\.php$ - [END]
+RewriteRule ^ index.php [END]

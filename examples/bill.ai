@@ -1,0 +1,18 @@
+@bill;
+Line{qty:I,cents:I};
+Fault=Empty|Invalid(Line)|Missing(S);
+
+cost(x:Line):I!Fault={
+  x.qty<1||x.cents<0=>err(Invalid(x));
+  ok(x.qty*x.cents)
+};
+#cost(Line{qty:2,cents:70})=ok(140);
+#cost(Line{qty:0,cents:70})=err(Invalid(Line{qty:0,cents:70}));
+
+total(xs:[Line]):I!Fault={
+  len(xs)==0=>err(Empty);
+  ok(fold(xs,0,s,x:s+cost(x)?))
+};
+#total([])=err(Empty);
+#total([Line{qty:2,cents:70},Line{qty:1,cents:5}])=ok(145);
+#total([Line{qty:0,cents:1},Line{qty:0,cents:2}])=err(Invalid(Line{qty:0,cents:1}));

@@ -1,0 +1,11 @@
+ai-lang/0.2. @mod; one module/file. All public, refs local or mod::name.
+R{x:I,s:S}; record R{x:1,s:"a"}. E=A|C(I); tags A,C(2).
+I bigint S text B bool [T] list T? some(x)/none() T!E ok(x)/err(e).
+f(x:T):U=expr; $p(x:T):U; host port. f(x:T):U~p,q=expr; exact transitive ports. No ~ pure. f(x:T):U; context only, body omitted.
+Immutable, no shadowing. Left to right. {x=expr;cond=>value;fallback} first true ends block. Postfix ? unwraps or returns err/none from function, even inside fold. case(v){A:0,C(n):n} exhaustive, none arm bare.
+High to low: .field ? | ! - | * | + - ++ | == != < <= > >= | && | ||. ++ list/text. Short circuit.
+map(xs,x:x*2) keep(xs,x:x>0) fold(xs,0,a,x:a+x) ordered. len(list/text) at(list,i):T? div(i,j),mod(i,j):I? truncate to zero, none on /0. range(n)=[0..n) str(i) join(strings,sep).
+0.2: r.{x:2,y:3} copies record. D fixed 6 places, 0.6 decimal(i) str(d) div(d,d):D?, no implicit casts. sort(xs,x:x.cost) stable ascending I/D/S. reverse(xs) slice(list/text,start,count) replace(xs,i,v) removeAt(xs,i) last two return [T]?.
+Dict[T] dict("k":v) lookup(d,k):T? put(d,k,v) omit(d,k) keys(d) vals(d). Set[T] set(x,y) incl(s,x) excl(s,x) members(s). has(collection,x) len(collection). json(v):S parse(Type,text):Type?. D encoded as string.
+HTTP handler(req:server::Request):server::Response; req.method/path/headers/body. server::reply(status,json(v)) server::problem(status,msg); or return server::WebResponse via server::html(status,s) or server::data(status,json(v)). Ports server::load/save/now/random.
+#f(args)=expected; optional ordered port replay before ; e.g. #f(1)=3~[p(1)=2];. Use short semantic names. Preserve signatures and examples when editing bodies.

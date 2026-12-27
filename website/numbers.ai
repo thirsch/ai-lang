@@ -1,0 +1,11 @@
+@numbers;
+
+sum(xs:[I]):I=fold(xs,0,s,x:s+x);
+#sum([12,18,12])=42;
+#sum([])=0;
+
+twice(xs:[I]):[I]=map(xs,x:x*2);
+#twice([3,5,8])=[6,10,16];
+
+positive(xs:[I]):[I]=keep(xs,x:x>0);
+#positive([-2,0,4])=[4];

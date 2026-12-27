@@ -1,0 +1,10 @@
+@view;
+explain(e:bill::Fault):S=case(e){
+  bill::Empty:"empty",
+  bill::Invalid(x):"invalid quantity or price: "++str(x.qty)++" @ "++str(x.cents),
+  bill::Missing(id):"missing: "++id
+};
+render(r:I!bill::Fault):S=case(r){ok(n):str(n)++" ct",err(e):explain(e)};
+show(id:S):S~store::load=render(store::quote(id));
+#show("x")="missing: x"~[store::load("x")=err(bill::Missing("x"))];
+#show("a")="140 ct"~[store::load("a")=ok([bill::Line{qty:2,cents:70}])];

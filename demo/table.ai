@@ -1,0 +1,42 @@
+@table;
+Table{version:I,hand:[S],played:[S]};
+Move{version:I,card:S};
+
+initial():Table=Table{version:0,hand:["HA","EU","G10"],played:[]};
+
+read():Table?~server::load=case(server::load("demo")){
+  none:some(initial()),
+  some(row):parse(Table,row.data)
+};
+
+play(t:Table,m:Move):server::Response~server::save={
+  m.version!=t.version=>server::problem(409,"stale version");
+  !has(t.hand,m.card)=>server::problem(422,"card unavailable");
+  next=t.{version:t.version+1,hand:keep(t.hand,c:c!=m.card),played:t.played++[m.card]};
+  !server::save("demo",t.version,json(next))=>server::problem(409,"stale version");
+  server::reply(200,json(next))
+};
+
+route(req:server::Request,t:Table):server::Response~server::save={
+  req.method=="GET"&&req.path=="/table"=>server::reply(200,json(t));
+  req.method=="POST"&&req.path=="/play"=>case(parse(Move,req.body)){
+    none:server::problem(400,"invalid move"),
+    some(m):play(t,m)
+  };
+  server::problem(404,"unknown route")
+};
+
+handle(req:server::Request):server::Response~server::load,server::save=case(read()){
+  none:server::problem(500,"invalid stored table"),
+  some(t):route(req,t)
+};
+
+#handle(server::Request{method:"GET",path:"/table",headers:dict(),body:""})=
+  server::Response{status:200,body:"{\"version\":0,\"hand\":[\"HA\",\"EU\",\"G10\"],\"played\":[]}"}
+  ~[server::load("demo")=none()];
+#handle(server::Request{method:"POST",path:"/play",headers:dict(),body:"{}"})=
+  server::Response{status:400,body:"{\"error\":\"invalid move\"}"}
+  ~[server::load("demo")=none()];
+#play(Table{version:1,hand:["HA"],played:[]},Move{version:1,card:"HA"})=
+  server::Response{status:409,body:"{\"error\":\"stale version\"}"}
+  ~[server::save("demo",1,"{\"version\":2,\"hand\":[],\"played\":[\"HA\"]}")=false];

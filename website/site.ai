@@ -1,0 +1,25 @@
+@site;
+
+calculate(path:S,values:[I]):server::WebResponse={
+  path=="/run/sum"||path=="/run/summe"=>server::data(200,json(numbers::sum(values)));
+  path=="/run/twice"||path=="/run/doppelt"=>server::data(200,json(numbers::twice(values)));
+  path=="/run/positive"||path=="/run/positiv"=>server::data(200,json(numbers::positive(values)));
+  server::data(404,json("Unknown example."))
+};
+
+handle(req:server::Request):server::WebResponse={
+  req.method=="GET"||req.method=="HEAD"=>{
+    req.path=="/"=>server::html(200,page::render(false));
+    req.path=="/de"||req.path=="/de/"=>server::html(200,page::render(true));
+    server::html(404,"<!doctype html><html lang='en'><meta charset='utf-8'><title>404 · ai-lang</title><h1>Page not found</h1><a href='/'>Home</a></html>")
+  };
+  req.method!="POST"=>server::data(405,json("Method not allowed."));
+  len(req.body)>128=>server::data(413,json("Maximum length: 128 characters."));
+  case(parse([I],req.body)){
+    some(xs):calculate(req.path,xs),
+    none:server::data(400,json("Enter a list of integers, e.g. [1,2,3]."))
+  }
+};
+
+#handle(server::Request{method:"POST",path:"/run/sum",headers:dict(),body:"[1,-3,8]"})=
+  server::WebResponse{status:200,body:"6",html:false};

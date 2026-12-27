@@ -1,0 +1,5 @@
+@store;
+$load(id:S):[bill::Line]!bill::Fault;
+quote(id:S):I!bill::Fault~load=bill::total(load(id)?);
+#quote("a")=ok(140)~[load("a")=ok([bill::Line{qty:2,cents:70}])];
+#quote("b")=err(bill::Missing("b"))~[load("b")=err(bill::Missing("b"))];

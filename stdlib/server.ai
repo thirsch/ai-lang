@@ -1,0 +1,17 @@
+@server;
+Request{method:S,path:S,headers:Dict[S],body:S};
+Response{status:I,body:S};
+WebResponse{status:I,body:S,html:B};
+Entry{version:I,data:S};
+Problem{error:S};
+
+$load(key:S):Entry?;
+$save(key:S,expected:I,data:S):B;
+$now():I;
+$random(limit:I):I?;
+
+reply(status:I,body:S):Response=Response{status:status,body:body};
+html(status:I,body:S):WebResponse=WebResponse{status:status,body:body,html:true};
+data(status:I,body:S):WebResponse=WebResponse{status:status,body:body,html:false};
+problem(status:I,message:S):Response=reply(status,json(Problem{error:message}));
+header(req:Request,key:S):S?=lookup(req.headers,key);

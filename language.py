@@ -1,0 +1,164 @@
+"""Resolve the concrete syntax into a shared, qualified expression tree."""
+
+import json
+from dataclasses import dataclass
+
+from lark import Token
+from decimal_value import Fixed
+
+
+BUILTINS = set("""
+I D S B ok err some none len at div mod str range join decimal
+lookup put omit keys vals set incl excl members has slice reverse replace removeAt json
+""".split())
+
+
+def qualified(module, ref):
+    parts = ref.children
+    return f"{module}::{parts[0]}" if len(parts) == 1 else "::".join(parts)
+
+
+def resolve(module, ref):
+    if len(ref.children) == 1 and ref.children[0] in BUILTINS:
+        return str(ref.children[0])
+    return qualified(module, ref)
+
+
+@dataclass
+class Expr:
+    op: str
+    data: object
+    args: tuple
+    line: int
+    inferred: object = None
+
+
+def expression(module, tree):
+    if isinstance(tree, Token):
+        if tree.type == "NAME":
+            return Expr("var", str(tree), (), tree.line)
+        if tree.type == "DECIMAL":
+            return Expr("literal", Fixed.parse(tree), (), tree.line)
+        return Expr("literal", json.loads(tree), (), tree.line)
+
+    kind, c, line = str(tree.data), tree.children, tree.meta.line
+
+    def sub(node):
+        return expression(module, node)
+
+    def make(op, data=None, nodes=()):
+        return Expr(op, data, tuple(map(sub, nodes)), line)
+
+    if kind in ("yes", "no"):
+        return make("literal", kind == "yes")
+    if kind in ("sum", "product", "comparison", "conjunction", "disjunction"):
+        left = sub(c[0])
+        for op, right in zip(c[1::2], c[2::2]):
+            left = Expr("binary", str(op), (left, sub(right)), op.line)
+        return left
+    if kind == "unary":
+        return make(kind, str(c[0]), c[1:])
+    if kind == "postfix":
+        left = sub(c[0])
+        for suffix in c[1:]:
+            if suffix.data == "update":
+                keys = [str(x.children[0]) for x in suffix.children]
+                values = tuple(sub(x.children[1]) for x in suffix.children)
+                left = Expr("update", keys, (left, *values), suffix.meta.line)
+                continue
+            field = str(suffix.children[0]) if suffix.children else None
+            left = Expr("field" if field else "unwrap", field, (left,), suffix.meta.line)
+        return left
+    if kind == "list_value":
+        return make("list", nodes=c[0].children if c else ())
+    if kind == "dict_value":
+        return make("dict", nodes=[x for entry in c for x in entry.children])
+    if kind == "parse_json":
+        return make("parse", type_of(module, c[0]), c[1:])
+    if kind == "call":
+        name = resolve(module, c[0])
+        op = "tag" if name in ("ok", "err", "some", "none") else "call"
+        return make(op, name, c[1].children if len(c) > 1 else ())
+    if kind == "construct":
+        return make("tag", resolve(module, c[0]), c[1:])
+    if kind == "literal_record":
+        fields = [str(x.children[0]) for x in c[1:]]
+        return make("record", (resolve(module, c[0]), fields), [x.children[1] for x in c[1:]])
+    if kind == "match":
+        patterns, bodies = [], [c[0]]
+        for arm in c[1:]:
+            tag, *binder, body = arm.children
+            name = str(tag) if isinstance(tag, Token) else resolve(module, tag)
+            patterns.append((name, str(binder[0]) if binder else None))
+            bodies.append(body)
+        return make(kind, patterns, bodies)
+    if kind in ("map", "keep", "fold", "sort"):
+        n = 2 if kind == "fold" else 1
+        return make(kind, tuple(map(str, c[n:-1])), c[:n] + c[-1:])
+    if kind == "bind":
+        return make(kind, str(c[0]), c[1:])
+    if kind in ("block", "guard"):
+        return make(kind, nodes=c)
+    raise AssertionError(kind)
+
+
+def type_of(module, node):
+    if node.data == "upper":
+        return resolve(module, node)
+    name = {"list_type": "list", "dict_type": "dict", "set_type": "set",
+            "option": "?", "result": "!"}[node.data]
+    return (name, *(type_of(module, part) for part in node.children))
+
+
+@dataclass
+class Function:
+    params: dict
+    result: object
+    effects: set
+    body: Expr | None
+    line: int
+
+
+def fields(module, nodes):
+    result = {}
+    for node in nodes:
+        key, value = node.children
+        if key in result:
+            raise ValueError(f"@{module}:{key.line}: duplicate field or parameter {key}")
+        result[str(key)] = type_of(module, value)
+    return result
+
+
+class Program:
+    def __init__(self, project):
+        self.records = {}
+        self.unions = {}
+        self.tags = {}
+        self.functions = {}
+        self.tests = []
+        for module, (_, decls) in project.modules.items():
+            for decl in decls:
+                first, *rest = decl.children
+                if decl.data == "record":
+                    self.records[f"{module}::{first}"] = fields(module, rest)
+                elif decl.data == "union":
+                    name = f"{module}::{first}"
+                    variants = self.unions[name] = {}
+                    for variant in rest:
+                        tag, *payload = variant.children
+                        key = f"{module}::{tag}"
+                        variants[key] = type_of(module, payload[0]) if payload else None
+                        self.tags[key] = name
+                elif decl.data == "example":
+                    self.tests.append([(expression(module, s.children[0]),
+                                        expression(module, s.children[1])) for s in decl.children])
+                else:
+                    name, *parts = first.children
+                    params = fields(module, [n for n in parts if n.data == "field"])
+                    result = type_of(module, parts[len(params)])
+                    effects = [qualified(module, n) for n in parts[len(params)+1:]]
+                    if len(set(effects)) != len(effects):
+                        raise ValueError(f"@{module}:{name.line}: duplicate effect")
+                    body = expression(module, rest[0]) if rest else None
+                    self.functions[f"{module}::{name}"] = Function(
+                        params, result, set(effects), body, name.line)

@@ -1,0 +1,21 @@
+@home;
+
+title():S="Hello, ai-lang!";
+#title()="Hello, ai-lang!";
+
+page():S=join([
+  "<!doctype html><html lang='en'><head><meta charset='utf-8'>",
+  "<meta name='viewport' content='width=device-width, initial-scale=1'>",
+  "<title>",title(),"</title>",
+  "<style>body{margin:12vh auto;padding:0 6vw;max-width:42rem;background:#f9f8f3;color:#20211e;font:1.2rem/1.6 system-ui}",
+  "h1{font-size:clamp(2rem,7vw,4rem);line-height:1.1;letter-spacing:-.05em}code{color:#bb3407}</style></head>",
+  "<body><main><code>@home;</code><h1>",title(),"</h1>",
+  "<p>Edit <code>title()</code> and its test in <code>src/home.ai</code>, then restart the server.</p>",
+  "</main></body></html>"
+],"");
+
+handle(req:server::Request):server::WebResponse={
+  req.method!="GET"&&req.method!="HEAD"=>server::html(405,"Method not allowed");
+  req.path!="/"=>server::html(404,"Page not found");
+  server::html(200,page())
+};

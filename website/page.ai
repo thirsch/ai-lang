@@ -1,0 +1,67 @@
+@page;
+
+text(de:B,english:S,german:S):S={de=>german;english};
+icon(path:S):S="<svg width='19' height='19' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='"++path++"'/></svg>";
+brand():S="<a class='brand' href='/'><img src='/assets/logo.svg' width='38' height='38' alt=''>ai-lang</a>";
+repo():S="https://github.com/thirsch/ai-lang";
+version():S="0.3.0";
+starter():S=repo()++"/releases/download/v"++version()++"/ai-lang-"++version()++"-starter.zip";
+
+header(de:B):S=join([
+  "<!doctype html><html lang='",text(de,"en","de"),"'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'>",
+  "<title>ai-lang · ",text(de,"Code for language models","Code für Sprachmodelle"),"</title>",
+  "<meta name='description' content='",text(de,"A small programming language for AI agents. Run typed functions and explore inline tests.","Eine kompakte Programmiersprache für KI. Probiere Funktionen mit Typen und Tests direkt im Browser aus."),"'>",
+  "<link rel='icon' href='/assets/logo.svg'><link rel='preload' href='/assets/manrope.woff2' as='font' type='font/woff2' crossorigin>",
+  "<link rel='stylesheet' href='/assets/site.css'><script src='/assets/site.js' defer></script></head><body>",
+  "<header><div class='wrap bar'>",brand(),"<span class='version'>v",version(),"</span>",
+  "<nav aria-label='",text(de,"Navigation","Hauptnavigation"),"'><a href='#examples'>",text(de,"Examples","Beispiele"),"</a><a href='#concepts'>",text(de,"Concepts","Konzept"),"</a>",
+  "<a href='#start'>",text(de,"Quickstart","Schnellstart"),"</a><a href='",repo(),"'>GitHub ",icon("M6 18 18 6 M6 6h12v12"),"</a>",
+  text(de,"<a href='/de' lang='de' hreflang='de'>Deutsch</a>","<a href='/' lang='en' hreflang='en'>English</a>"),"</nav>",
+  "<button id='theme' aria-label='",text(de,"Dark theme","Dunkles Design"),"' aria-pressed='false'>",icon("M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"),"</button>",
+  "<button id='menu' aria-label='",text(de,"Menu","Menü"),"' aria-expanded='false'>",icon("M3 6h18M3 12h18M3 18h18"),"</button></div></header>"
+],"");
+
+intro(de:B):S=join([
+  "<main class='wrap'><section class='hero'><div><h1>",text(de,"Code for<br>language models","Code für<br>Sprachmodelle"),"<span>.</span></h1>",
+  "<p>",text(de,"ai-lang is a compact programming language for AI agents. Each function carries its types, effects and tests, so a model can work on one function at a time.","ai-lang ist eine kompakte Programmiersprache für KI. Typen, Effekte und Tests stehen direkt an der Funktion. So passt mehr Logik in weniger Kontext."),"</p>",
+  "<div class='actions'><a class='btn primary' href='#examples'>",text(de,"Try the code","Code ausprobieren")," ",icon("M12 4v16m-7-7 7 7 7-7"),"</a>",
+  "<a class='btn' href='#start'>",icon("M4 5l7 7-7 7m9-1h7")," ",text(de,"Quickstart","Schnellstart"),"</a></div></div>",
+  "<img class='art' alt='",text(de,"From .ai source through type checking to execution","Von der .ai-Datei über die Typprüfung zur Ausführung"),"' src='/assets/layers.svg' width='560' height='460'></section>"
+],"");
+
+sample(name:S,expression:S,input:S,result:S,kind:S):S=join([
+  "<div class='sample' id='",name,"' data-default='",input,"' data-result='",result,"'>",
+  "<pre><code>@numbers;\n\n",name,"(xs:[I]):",kind," =\n  ",expression,";\n\n#",name,"(",input,") = ",result,";</code></pre></div>"
+],"");
+
+editor(de:B):S=join([
+  "<section class='editor' id='examples' aria-label='",text(de,"Interactive examples","Interaktive Beispiele"),"'>",
+  "<div class='toolbar'><div class='tabs'>",
+  "<button aria-pressed='true' data-for='sum'>sum</button><button aria-pressed='false' data-for='twice'>twice</button><button aria-pressed='false' data-for='positive'>positive</button></div>",
+  "<button id='copy' aria-label='",text(de,"Copy code","Code kopieren"),"'>",icon("M9 9h11v12H9z M15 6V3H4v12h2"),"<span>",text(de,"Copy","Kopieren"),"</span></button></div>",
+  "<div class='work'><div class='source'>",
+  sample("sum","fold(xs, 0, s, x: s + x)","[12, 18, 12]","42","I"),
+  sample("twice","map(xs, x: x * 2)","[3, 5, 8]","[6, 10, 16]","[I]"),
+  sample("positive","keep(xs, x: x > 0)","[-2, 0, 4]","[4]","[I]"),
+  "</div><form><label for='values'>",text(de,"Input","Eingabe")," <span>xs : [I]</span></label>",
+  "<div class='controls'><input id='values' value='[12, 18, 12]' spellcheck='false' maxlength='128' autocomplete='off' required>",
+  "<button class='btn primary' type='submit'>",icon("M6 4v16l13-8Z"),text(de,"Run","Ausführen"),"</button></div>",
+  "<div class='result'>",text(de,"Result","Ergebnis")," <output for='values' aria-live='polite'>42</output></div></form></div>",
+  "<noscript>",text(de,"Enable JavaScript to run the examples.","Zum Ausführen der Beispiele bitte JavaScript aktivieren."),"</noscript></section>"
+],"");
+
+article(title:S,body:S):S="<article><h3>"++title++"</h3><p>"++body++"</p></article>";
+details(de:B):S=join([
+  "<section id='concepts' class='info'><h2>",text(de,"One function in context","Eine Funktion, ihr ganzer Kontext"),"<span>.</span></h2><div class='columns'>",
+  article(text(de,"Types in the signature","Typen in der Signatur"),text(de,"<code>sum(xs:[I]):I</code> takes a list of integers and returns an integer. A caller can use the signature without reading the implementation.","<code>sum(xs:[I]):I</code> nimmt eine Liste ganzer Zahlen und liefert eine ganze Zahl. Wer die Funktion aufruft, kennt damit ihre Schnittstelle.")),
+  article(text(de,"Explicit effects","Effekte im Blick"),text(de,"<code>~server::load</code> declares a read from storage. A function without an effect list makes no external calls.","<code>~server::load</code> kennzeichnet einen Lesezugriff. Fehlt die Effektliste, kommt die Funktion ohne externe Aufrufe aus.")),
+  article(text(de,"Inline tests","Tests direkt am Code"),text(de,"<code>#sum([])=0;</code> specifies an edge case. The test stays with the function when you extract its context.","<code>#sum([])=0;</code> beschreibt einen Grenzfall. Ein Modell sieht beim Einlesen der Funktion gleich, was für die leere Liste gilt.")),
+  "</div></section><section id='start' class='info quick'><div><h2>",text(de,"Quickstart","Schnellstart"),"<span>.</span></h2>",
+  "<p><a href='",starter(),"'>",text(de,"Download the starter (ZIP)","Starterprojekt herunterladen (ZIP)"),"</a>",
+  text(de," and unzip it. With Python 3.10 or later, run these commands to start your first page at localhost:8080. PHP is optional."," und entpacken. Starte deine erste Seite mit Python ab 3.10 unter localhost:8080. PHP ist optional."),"</p>",
+  "<a href='/assets/reference.txt' download='CORE.txt'>",text(de,"Download the AI reference","Kurzreferenz für Modelle herunterladen")," ",icon("M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"),"</a></div>",
+  "<pre><code>python3 -m venv .venv\n. .venv/bin/activate\npython -m pip install -r requirements.txt\npython ai.py test src\npython ai.py serve src home::handle --port 8080</code></pre></section></main>",
+  "<footer class='wrap'>",brand(),"<span>",text(de,"This site is written in ai-lang.","Diese Seite ist in ai-lang geschrieben."),"</span><a href='#'>",text(de,"Back to top","Nach oben")," ",icon("M12 20V4m-7 7 7-7 7 7"),"</a></footer></body></html>"
+],"");
+
+render(de:B):S=header(de)++intro(de)++editor(de)++details(de);

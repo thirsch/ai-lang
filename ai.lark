@@ -1,0 +1,63 @@
+// ai-lang 0.2. Start rules: program, context.
+program: module
+context: module+
+module: "@" NAME ";" decl*
+?decl: record | union | port | function | stub | example
+record: TYPE "{" field ("," field)* "}" ";"
+union: TYPE "=" variant ("|" variant)* ";"
+variant: TYPE ["(" type ")"]
+field: NAME ":" type
+port: "$" signature ";"
+function: signature "=" expr ";"
+stub: signature ";"
+signature: NAME "(" [field ("," field)*] ")" ":" type ["~" path ("," path)*]
+example: "#" sample ["~" "[" [sample ("," sample)*] "]"] ";"
+sample: call "=" expr
+
+?type: simple | simple "?" -> option | simple "!" simple -> result
+?simple: upper | "[" type "]" -> list_type
+       | "Dict" "[" type "]" -> dict_type
+       | "Set" "[" type "]" -> set_type
+upper: [NAME "::"] TYPE
+path: [NAME "::"] NAME
+
+?expr: disjunction
+!?disjunction: conjunction ("||" conjunction)*
+!?conjunction: comparison ("&&" comparison)*
+!?comparison: sum [("==" | "!=" | "<" | "<=" | ">" | ">=") sum]
+!?sum: product (("+" | "-" | "++") product)*
+!?product: unary ("*" unary)*
+!?unary: ("-" | "!") unary | postfix
+?postfix: atom suffix*
+suffix: "." NAME | "?"
+      | "." "{" init ("," init)* "}" -> update
+?atom: INT | DECIMAL | STRING | "true" -> yes
+     | "false" -> no
+     | NAME | call
+     | upper ["(" expr ")"] -> construct
+     | upper "{" init ("," init)* "}" -> literal_record
+     | "[" [args] "]" -> list_value
+     | "(" expr ")"
+     | "{" step* expr "}" -> block
+     | "case" "(" expr ")" "{" arm ("," arm)* "}" -> match
+     | "fold" "(" expr "," expr "," NAME "," NAME ":" expr ")" -> fold
+     | "map" "(" expr "," NAME ":" expr ")" -> map
+     | "keep" "(" expr "," NAME ":" expr ")" -> keep
+     | "sort" "(" expr "," NAME ":" expr ")" -> sort
+     | "dict" "(" [entry ("," entry)*] ")" -> dict_value
+     | "parse" "(" simple "," expr ")" -> parse_json
+entry: expr ":" expr
+call: path "(" [args] ")"
+args: expr ("," expr)*
+init: NAME ":" expr
+step: NAME "=" expr ";" -> bind
+    | expr "=>" expr ";" -> guard
+arm: (upper | NAME) ["(" NAME ")"] ":" expr
+
+NAME: /(?!(?:true|false|case|fold|map|keep|sort|dict|parse)\b)[a-z][a-zA-Z0-9_]*/
+TYPE: /(?!(?:Dict|Set)\b)[A-Z][a-zA-Z0-9_]*/
+DECIMAL.2: /(?:0|[1-9][0-9]*)\.[0-9]{1,6}/
+INT: /0|[1-9][0-9]*/
+STRING: /"(?:[^"\\\x00-\x1f]|\\["\\nrt])*"/
+%ignore /[ \t\r\n]+/
+%ignore /\/\/[^\r\n]*/

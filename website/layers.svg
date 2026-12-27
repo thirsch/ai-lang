@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 460" fill="none">
+  <defs>
+    <pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="8" cy="8" r="1" fill="#928f86"/>
+    </pattern>
+    <radialGradient id="fade"><stop offset=".6" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
+    <mask id="field"><ellipse cx="280" cy="230" rx="300" ry="245" fill="url(#fade)"/></mask>
+    <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse">
+      <path d="M-1 1L1-1M0 5L5 0M4 6L6 4" stroke="#262724" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="orange" x2="0.35" y2="1"><stop stop-color="#ff773b"/><stop offset="1" stop-color="#ff501b"/></linearGradient>
+    <path id="face" d="M105 122Q90 114 105 106L263 24Q280 15 297 24L455 106Q470 114 455 122L297 204Q280 213 263 204Z"/>
+    <path id="side" d="M97.5 114v21q0 4 7.5 8l158 82q17 9 34 0l158-82q7.5-4 7.5-8v-21"/>
+    <path id="rim" d="M280 208.5V229M289 207v20M298 204v20M307 199v20M316 194v20M325 190v20M334 185v20M343 180v20M352 176v20M361 171v20M370 166v20M379 162v20M388 157v20M397 152v20M406 148v20M415 143v20M424 138v20M433 134v20M442 129v20M451 124v20M459 120v20"/>
+    <path id="cross" d="M-6 0H6M0-6V6"/>
+  </defs>
+  <path fill="url(#grid)" opacity=".65" mask="url(#field)" d="M0 0H560V460H0z"/>
+  <g stroke="#96948b" stroke-dasharray="4 5">
+    <path d="M97 60v297m366-297v297M280 2v451M25 154 310 6M535 154 250 6M25 259l321 167m189-167L214 426"/>
+  </g>
+  <g stroke="#75736d"><use href="#cross" x="61" y="71"/><use href="#cross" x="517" y="222"/><use href="#cross" x="119" y="384"/><use href="#cross" x="441" y="384"/></g>
+  <g stroke="#222321" stroke-width="2.2" stroke-linejoin="round">
+    <g transform="translate(0 184)">
+      <use href="#face" y="46" stroke="none" fill="url(#hatch)" opacity=".4"/>
+      <use href="#side" fill="#292a28"/>
+      <use href="#rim" stroke="#767671" stroke-width="1.5"/>
+      <use href="#face" fill="#3c3d39"/>
+      <use href="#face" transform="translate(28 11.4) scale(.9)" stroke-width="1.4" stroke="#9e9d93"/>
+      <path d="M120 140l43 22m8 4 8 4" stroke="#ff6a30" stroke-width="5"/>
+    </g>
+    <g transform="translate(0 93)">
+      <use href="#side" fill="#e1dfd5"/>
+      <use href="#rim" stroke-width="1.3"/>
+      <use href="#face" fill="#fffdf5"/>
+      <use href="#face" transform="translate(28 11.4) scale(.9)" stroke-dasharray="4 4" stroke-width="1.4"/>
+      <path d="M143 116l90 47 16-1 31 16 26-14h26l75-39" stroke="#fa5925" stroke-width="3"/>
+      <g fill="#242523" stroke="none"><circle cx="128" cy="144" r="3.5"/><circle cx="141" cy="151" r="3.5"/><circle cx="154" cy="158" r="3.5"/></g>
+    </g>
+    <use href="#side" fill="#ee4716"/>
+    <use href="#rim" stroke-width="1.5"/>
+    <use href="#face" fill="url(#orange)"/>
+    <path d="M111 118l155 80q14 7 28 0l155-80" stroke="#ff9564" stroke-width="2.5"/>
+    <g transform="matrix(.95 .49 -.95 .49 280 114)" stroke="#fff9ed" stroke-width="15" stroke-linecap="square" stroke-linejoin="miter">
+      <path d="M-47-35-82 0l35 35M47-35 82 0 47 35M14-55l-28 110"/>
+    </g>
+    <path d="M98 146v50m364-50v50M98 239v49m364-49v49M280 231v51m0 42v49" stroke-dasharray="3 5" stroke-width="1.5"/>
+  </g>
+  <g stroke="#76736c" stroke-width="1.4"><path d="M402 103l44-54h50M150 221l-42-42H25M401 306l51 40h69"/></g>
+  <g fill="#262622" stroke="#fffaf0" stroke-width="1.4"><circle cx="402" cy="103" r="4"/><circle cx="150" cy="221" r="4"/><circle cx="401" cy="306" r="4" fill="#ff5825"/></g>
+  <g font-family="monospace" font-size="16" font-weight="bold" fill="#77736a">
+    <text x="458" y="39">.ai</text><text x="25" y="169">Types</text><text x="464" y="336">Run</text>
+  </g>
+</svg>
