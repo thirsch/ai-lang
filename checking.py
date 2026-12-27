@@ -38,11 +38,11 @@ def show(t):
 def valid(program, t, owner):
     if isinstance(t, tuple):
         if t[0] == "set" and t[1] not in ORDERED:
-            raise ValueError(f"{owner}: invalid set element type {show(t[1])}")
+            raise program.diagnostic("type", owner, f"invalid set element type {show(t[1])}")
         for child in t[1:]:
             valid(program, child, owner)
     elif t is not None and t not in ("I", "D", "S", "B") and t not in program.records and t not in program.unions:
-        raise ValueError(f"{owner}: expected type, got {t}")
+        raise program.diagnostic("type", owner, f"expected type, got {t}")
 
 
 def check(program):
@@ -55,7 +55,7 @@ def check(program):
         for t in [*fn.params.values(), fn.result]:
             valid(program, t, name)
         if fn.effects - ports:
-            raise ValueError(f"{name}:{fn.line}: expected ports, got {sorted(fn.effects - ports)}")
+            raise program.diagnostic("effects", name, f"expected ports, got {sorted(fn.effects - ports)}")
         if fn.body is not None:
             checker = Checker(program, name)
             checker.expect(fn.body, fn.params, fn.result)
@@ -75,8 +75,8 @@ def check(program):
     for name, actual in effects.items():
         fn = program.functions[name]
         if fn.effects != actual:
-            raise ValueError(f"{name}:{fn.line}: declared ports {sorted(fn.effects)}, "
-                             f"required {sorted(actual)}")
+            raise program.diagnostic("effects", name, f"declared ports {sorted(fn.effects)}, "
+                                     f"required {sorted(actual)}")
 
     for samples in program.tests:
         checker = Checker(program, samples[0][0].data)
@@ -102,7 +102,7 @@ class Checker:
         self.calls = set()
 
     def fail(self, e, message):
-        raise ValueError(f"{self.name}:{e.line}: {message}")
+        raise self.p.diagnostic("type", self.name, message, e)
 
     def fresh(self, e):
         var = Var()

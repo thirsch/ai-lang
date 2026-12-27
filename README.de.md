@@ -2,6 +2,21 @@
 
 [English](README.md) · [Downloads](https://github.com/thirsch/ai-lang/releases/tag/v0.3.0) · [Projektseite](https://ai-lang.thirsch.de/de)
 
+**Entwicklungsstand 0.4.0-dev:** Der neue [Compiler](docs/compiler.md)
+übersetzt `.ai` in Bytecode für die eigene virtuelle Maschine. Diese Funktionen
+sind im veröffentlichten Download 0.3.0 noch nicht enthalten.
+
+```sh
+./ai init ../gruss
+./ai test ../gruss --vm
+./ai build ../gruss
+./ai exec ../gruss/build/app.pyz
+```
+
+Das erzeugte Programm läuft auch mit `python3 ../gruss/build/app.pyz`.
+Die eigenständige CLI bringt Python mit. Sie kann ein Programm ohne separate
+Python-Installation kompilieren und ausführen.
+
 **ai-lang 0.3.0 · Experimentelle Programmiersprache für KI-Agenten.**
 Jede Funktion hat eine vollständige Signatur und kann eigene Testfälle tragen.
 Ein Modell kann gezielt eine Funktion laden und die Implementierungen ihrer

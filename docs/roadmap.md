@@ -1,18 +1,18 @@
 # Execution models
 
-Today the reference interpreter walks a checked syntax tree in Python.
-The interpreter implements ai-lang semantics; Python supplies its runtime.
-The two PHP paths are optional targets. Programs have no implicit `main`.
-The host selects a function and supplies its declared ports.
+The reference interpreter walks a checked syntax tree in Python.
+The [development compiler](compiler.md) lowers it to instructions for a
+stack VM with explicit call frames, tail calls and instruction budgets.
+Both execution paths share typed host ports. The standalone CLI bundles
+CPython. The two PHP paths remain optional.
 
-Possible future work, in increasing order of implementation effort:
+Future work:
 
-1. **Standalone distribution.** Bundle the existing interpreter and its
-   dependencies into a platform-specific `ai` executable. Users would not
-   have to install Python separately.
-2. **Bytecode interpreter.** Lower checked functions to a versioned instruction
-   set. A virtual machine could load compiled modules, manage call frames and
-   enforce execution limits independently of Python or PHP.
+1. **Distribution.** Verify standalone builds on multiple operating systems
+   and architectures. Publish checksummed binaries with third-party notices.
+2. **VM performance.** Measure startup, peak memory and call-heavy workloads.
+   Compare with the [existing baseline](benchmarks.md) and add a second VM
+   implementation that can run independently of CPython.
 3. **Native compiler.** Compile checked programs to machine code for selected
    platforms. Supply a runtime for large integers, decimals, collections,
    tagged values and host ports.

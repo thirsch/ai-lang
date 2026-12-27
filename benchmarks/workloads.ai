@@ -1,0 +1,18 @@
+@workloads;
+
+total(n:I):I=fold(range(n),0,s,x:s+x);
+#total(10)=45;
+#total(-1)=0;
+
+pipeline(n:I):I={
+  xs=map(range(n),i:i*2);
+  fold(keep(xs,x:x>n),0,s,x:s+x)
+};
+#pipeline(5)=14;
+
+increment(n:I):I=n+1;
+calls(n:I):I=fold(range(n),0,s,x:s+increment(x));
+#calls(10)=55;
+
+fib(n:I):I={n<2=>n;fib(n-1)+fib(n-2)};
+#fib(10)=55;

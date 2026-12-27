@@ -6,6 +6,9 @@ examples. Ask the tools for more context when you need it.
 
 [Try it in your browser](https://ai-lang.thirsch.de/) · [Downloads](https://github.com/thirsch/ai-lang/releases/tag/v0.3.0) · [Language reference](SPEC.md) · [Deutsch](README.de.md)
 
+**Development version: 0.4.0-dev.** This checkout adds a bytecode compiler,
+VM and standalone CLI build. The published 0.3.0 archives predate these tools.
+
 ```ai
 @hello;
 
@@ -35,6 +38,32 @@ Expected result: `"Hello, World!"`. Edit [hello/hello.ai](hello/hello.ai)
 and run the test again. On Windows, use `py -m venv .venv`, install with
 `.venv\Scripts\python.exe -m pip install -r requirements.txt` and replace
 `./ai` with `.venv\Scripts\python.exe ai.py`.
+
+If `venv` reports a missing `ensurepip`, install the matching `python3-venv`
+package on Debian or Ubuntu. Cloning requires Git with SHA-256 support.
+
+## Create and compile a project
+
+With the development tools, try this from the checkout:
+
+```sh
+./ai init ../greeting
+./ai test ../greeting --vm
+./ai run ../greeting
+./ai build ../greeting
+./ai exec ../greeting/build/app.pyz
+```
+
+Both executions print `"Hello, ai-lang!"`. Edit `../greeting/main.ai`, then
+repeat the test and build. You can also run the compiled archive with
+`python3 ../greeting/build/app.pyz` using only the Python standard library.
+The [standalone CLI](docs/compiler.md) bundles Python so `ai run` and
+`ai exec` work without installing Python on the target machine.
+
+Use `./ai check ../greeting --json` for file, line and column diagnostics
+in editor or agent integrations.
+
+## Published downloads (0.3.0)
 
 Prefer a download? Each archive includes its own instructions.
 
@@ -87,12 +116,13 @@ The [card table](demo/table.ai) is a separate local SQLite example.
 | Implementation | What it does |
 |---|---|
 | [Reference interpreter](interpreter.py) | Checks and evaluates `.ai` programs in Python. `run`, `test` and `serve` use this path. |
+| [Bytecode compiler and VM](docs/compiler.md) | `build` creates portable programs. `run --vm`, `test --vm` and `serve --vm` execute checked source on the VM. |
 | [Optional transpiler](transpiler.py) | `./ai transpile examples -o app.php` emits PHP functions you can call from an existing application. |
 | [Optional PHP runtime](jit/README.md) | Parses, checks and compiles changed modules on demand using PHP alone. |
 
 The language is defined by the [grammar](ai.lark) and [specification](SPEC.md).
-The **0.3.0 tool release** implements the **0.2 language draft**.
-There is no standalone native executable or bytecode VM yet.
+The **0.4.0 development tools** implement the **0.2 language draft**.
+The VM runs in Python. Native machine-code generation remains future work.
 See [implementation ideas](docs/roadmap.md) and [release notes](CHANGELOG.md).
 
 ## Work with the project

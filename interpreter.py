@@ -248,7 +248,7 @@ class Interpreter:
         raise AssertionError(op)
 
 
-def run(program, name, args, steps=None, ports=None):
+def run(program, name, args, steps=None, ports=None, *, limit=None):
     if name not in program.functions or not program.functions[name].body:
         raise ValueError(f"unknown function {name}")
     replay = Replay(program, [] if steps is None else steps)
@@ -260,7 +260,13 @@ def run(program, name, args, steps=None, ports=None):
             raise ValueError(f"missing port {key}")
         return decode(program, program.functions[key].result, ports[key](*values))
 
-    result = Interpreter(program, host).call(name, arguments(program, name, args))
+    engine = getattr(program, "engine", Interpreter)
+    if limit is not None and engine is Interpreter:
+        raise ValueError("instruction limits require a compiled program")
+    if limit is not None and limit < 1:
+        raise ValueError("instruction limit must be positive")
+    options = {} if limit is None else {"limit": limit}
+    result = engine(program, host, **options).call(name, arguments(program, name, args))
     replay.finish()
     return result
 
@@ -274,11 +280,11 @@ def cases(program):
         yield (*rows[0], rows[1:], samples[0][0].line)
 
 
-def test(program):
+def test(program, *, compiled=None, limit=None):
     count = 0
     for name, args, expected, steps, line in cases(program):
         try:
-            actual = run(program, name, args, steps)
+            actual = run(compiled if compiled is not None else program, name, args, steps, limit=limit)
             if actual != expected:
                 raise ValueError(f"expected {expected!r}, got {actual!r}")
         except ValueError as exc:

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0 — Unreleased
+
+- Create a project with `ai init`. Compile a function with `ai build` and
+  run it with `ai exec` or Python's standard library.
+- Use `--vm` for source execution, tests and HTTP handlers. The stack VM
+  supports tail calls, explicit frames, bounded instruction counts, optimized
+  loops and ordered port replay.
+- Inspect source diagnostics with line and column information, including
+  machine-readable `ai check --json` output.
+- Build and smoke-test a standalone CLI with an embedded Python runtime.
+
 ## 0.3.0 — Experimental · 2026-12-28
 
 First public release. The language and the standard library may change.

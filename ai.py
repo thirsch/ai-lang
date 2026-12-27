@@ -1,86 +1,140 @@
 #!/usr/bin/env python3
-"""ai-lang: check, interpret, serve, test, extract contexts and transpile to PHP."""
+"""ai-lang: create, check, run, test and compile typed .ai programs."""
 
 import argparse
 import json
+import os
 import sys
+from difflib import get_close_matches
+from functools import lru_cache
 from pathlib import Path
+from types import SimpleNamespace
 
 from lark import Lark, UnexpectedInput
 from checking import check
 from interpreter import external, run, test
-from language import BUILTINS, Program, qualified
+from language import BUILTINS, Diagnostic, Program, qualified
 
-PARSER = Lark.open(
-    str(Path(__file__).with_name("ai.lark")),
-    parser="lalr", lexer="basic", start=["program", "context"],
-    maybe_placeholders=False, propagate_positions=True,
-)
+@lru_cache(maxsize=1)
+def parser():
+    return Lark.open(
+        str(Path(__file__).with_name("ai.lark")),
+        parser="lalr", lexer="basic", start=["program", "context"],
+        maybe_placeholders=False, propagate_positions=True,
+    )
 
 
-def references(module, tree):
+def __getattr__(name):
+    # Keep the existing Python API without building the grammar during `ai exec`.
+    if name == "PARSER":
+        return parser()
+    raise AttributeError(name)
+
+
+def reference_sites(module, tree):
     for ref in tree.iter_subtrees():
         if ref.data in ("path", "upper"):
             if len(ref.children) == 1 and ref.children[0] in BUILTINS:
                 continue
-            yield qualified(module, ref)
+            yield qualified(module, ref), ref.meta
+
+
+def references(module, tree):
+    return (key for key, _ in reference_sites(module, tree))
+
+
+def syntax_error(source, exc):
+    _, text = source
+    token = getattr(exc, "token", None)
+    if token is None:
+        message = f"unexpected character {exc.char!r}"
+        if exc.char == "/":
+            message += "; use div(a,b) for division"
+        return Diagnostic("syntax", source, exc, message)
+    location = exc
+    if token.type == "$END":
+        message = "unexpected end of file"
+        location = SimpleNamespace(line=text.count("\n") + 1, column=len(text.rpartition("\n")[2]) + 1)
+    else:
+        message = f"unexpected {str(token)!r}"
+    expected = exc.expected or set()
+    if {"NAME", "INT", "STRING"} <= expected:
+        message += "; expected an expression"
+    elif 0 < len(expected) <= 5:
+        names = {t.name: repr(t.pattern.value) for t in parser().terminals if t.pattern.type == "str"}
+        names.update(NAME="a name", TYPE="a type name")
+        message += "; expected " + " or ".join(sorted(names.get(t, t) for t in expected))
+    elif token.type == "$END" and "SEMICOLON" in expected:
+        message += "; check for a missing ';'"
+    return Diagnostic("syntax", source, location, message)
 
 
 class Project:
     def __init__(self, sources):
         self.modules = {}
+        self.sources = {}
         self.symbols = {}
         self.examples = {}
-        pending = list(sources)
         server = Path(__file__).resolve().with_name("stdlib") / "server.ai"
+        # A standalone CLI checking a checkout has its own copy of the stdlib.
+        # Only accept a checkout copy when it matches the bundled module exactly.
+        pending = [(server if Path(str(path)).parts[-2:] == ("stdlib", "server.ai")
+                    and code == server.read_text(encoding="utf-8") else path, code)
+                   for path, code in sources]
         included = any(Path(str(path)).resolve() == server for path, _ in pending)
         for filename, code in pending:
+            source = filename, code
             try:
-                module, = PARSER.parse(code, start="program").children
+                module, = parser().parse(code, start="program").children
             except UnexpectedInput as exc:
-                raise ValueError(f"{filename}: {exc}") from exc
+                raise syntax_error(source, exc) from exc
             name, *decls = module.children
             if name == "server" and Path(str(filename)).resolve() != server:
-                raise ValueError(f"{filename}: module server is reserved for the standard library")
+                raise Diagnostic("declaration", source, name, "module server is reserved for the standard library")
             if not included and any(
                 ref.startswith("server::") for ref in references(name, module)
             ):
                 pending.append((server, server.read_text(encoding="utf-8")))
                 included = True
             if name in self.modules:
-                raise ValueError(f"{filename}: duplicate module {name}")
+                raise Diagnostic("declaration", source, name, f"duplicate module {name}")
+            self.sources[name] = source
             self.modules[name] = code, decls
             for decl in decls:
                 if decl.data == "stub":
-                    raise ValueError(f"{filename}: stub outside context")
+                    raise Diagnostic("declaration", source, decl.meta, "stub outside context")
                 if decl.data == "example":
                     sample = decl.children[0]
                     target = sample.children[0].children[0]
                     if len(target.children) != 1:
-                        raise ValueError(f"{filename}: examples must be local")
+                        raise Diagnostic("declaration", source, decl.meta, "examples must be local")
                     self.examples.setdefault(qualified(name, target), []).append(decl)
                     continue
                 if decl.data in ("port", "function"):
                     sig = decl.children[0]
                     names = [sig.children[0]]
                     if decl.data == "port" and any(sig.find_data("path")):
-                        raise ValueError(f"{filename}: port with effect list")
+                        raise Diagnostic("effects", source, decl.meta, "port with effect list")
                 else:
                     names = [decl.children[0]]
                     names.extend(v.children[0] for v in decl.find_data("variant"))
                 for ident in names:
                     key = f"{name}::{ident}"
                     if key in self.symbols or ident in BUILTINS:
-                        raise ValueError(f"{filename}: duplicate or reserved {key}")
+                        raise Diagnostic("declaration", source, ident, f"duplicate or reserved {key}")
                     self.symbols[key] = decl
 
         for name, (_, decls) in self.modules.items():
             for decl in decls:
-                for key in references(name, decl):
+                for key, location in reference_sites(name, decl):
                     if key not in self.symbols:
-                        raise ValueError(f"@{name}:{decl.meta.line}: unknown {key}")
+                        near = get_close_matches(key, self.symbols, n=1, cutoff=.75)
+                        hint = f"; did you mean {near[0]}?" if near else ""
+                        raise Diagnostic("name", self.sources[name], location, f"unknown {key}{hint}")
         for key in self.examples:
-            self.function(key)
+            if key not in self.symbols or self.symbols[key].data != "function":
+                raise Diagnostic("name", self.sources[key.split("::")[0]], self.examples[key][0].meta,
+                                 f"expected function: {key}")
 
     def function(self, key):
         decl = self.symbols.get(key)
@@ -114,31 +168,74 @@ class Project:
                 lines.append(f"@{module};")
             for part in parts:
                 text = code[part.meta.start_pos:part.meta.end_pos]
-                compact = "".join(PARSER.lex(text))
+                compact = "".join(parser().lex(text))
                 lines.append(compact + (";" if part.data == "signature" else ""))
         result = "\n".join(lines) + "\n"
-        PARSER.parse(result, start="context")
+        parser().parse(result, start="context")
         return result
+
+
+def init(directory):
+    directory.mkdir(parents=True, exist_ok=True)
+    if any(directory.iterdir()):
+        raise ValueError(f"{directory}: expected a new or empty project directory")
+    path = directory / "main.ai"
+    with path.open("x", encoding="utf-8") as file:
+        file.write('@main;\n\nmain():S="Hello, ai-lang!";\n#main()="Hello, ai-lang!";\n')
+    print(f"Created {path}")
+    print(f"Next: ai test {directory}  |  ai run {directory}  |  ai build {directory}")
+
+
+def source_files(source):
+    if source.is_file():
+        return [source]
+    found = []
+    for folder, dirs, names in os.walk(source):
+        dirs[:] = [d for d in dirs if d not in (".git", ".venv", "node_modules")]
+        found.extend(Path(folder, name) for name in names if name.endswith(".ai"))
+    return sorted(found)
 
 
 def main():
     if hasattr(sys, "set_int_max_str_digits"):
         sys.set_int_max_str_digits(0)  # I has no fixed decimal precision.
-    cli = argparse.ArgumentParser(description=__doc__)
+    cli = argparse.ArgumentParser(prog="ai", description=__doc__)
     version = Path(__file__).with_name("VERSION").read_text(encoding="ascii").strip()
     cli.add_argument("--version", action="version", version=f"ai-lang {version}")
     commands = cli.add_subparsers(dest="command", required=True)
-    for command in ("check", "ctx", "run", "test", "transpile", "serve"):
-        sub = commands.add_parser(command)
-        sub.add_argument("source", type=Path, help=".ai file or project directory")
+    new = commands.add_parser("init", help="create a project with an executable example")
+    new.add_argument("directory", type=Path, nargs="?", default=Path("."))
+    runner = commands.add_parser("exec", help="run a compiled .pyz with the bundled VM")
+    runner.add_argument("archive", type=Path)
+    runner.add_argument("args", nargs="?", default="[]", help="JSON argument array")
+    runner.add_argument("--replay", default="[]", help="JSON array of [port,args,reply]")
+    runner.add_argument("--limit", type=int, help="maximum VM instructions")
+    for command, summary in {
+        "check": "validate syntax, types and effects", "ctx": "extract function context",
+        "run": "execute a function (default: main::main)", "test": "execute inline examples",
+        "build": "compile an entry point to a portable .pyz executable",
+        "serve": "start a local HTTP server", "transpile": "export PHP",
+    }.items():
+        sub = commands.add_parser(command, help=summary)
+        sub.add_argument("source", type=Path, help=".ai file or project directory",
+                         nargs=None if command in ("ctx", "serve") else "?", default=Path("."))
+        if command == "check":
+            sub.add_argument("--json", action="store_true", help="emit machine-readable diagnostics")
         if command == "ctx":
             sub.add_argument("targets", nargs="+", metavar="module::function")
+        if command in ("run", "build"):
+            sub.add_argument("function", nargs="?", default="main::main", metavar="module::function")
+        if command == "build":
+            sub.add_argument("-o", "--output", type=Path, help="output path (default: build/app.pyz)")
+        if command in ("run", "test"):
+            sub.add_argument("--vm", action="store_true", help="execute on the bytecode VM")
+            sub.add_argument("--limit", type=int, help="maximum VM instructions per invocation (implies --vm)")
         if command == "run":
-            sub.add_argument("function", metavar="module::function")
             sub.add_argument("args", nargs="?", default="[]", help="JSON array")
             sub.add_argument("--replay", default="[]", help="JSON array of [port,args,reply]")
         if command == "serve":
             sub.add_argument("handler", metavar="module::handler")
+            sub.add_argument("--vm", action="store_true", help="compile the handler once at startup")
             sub.add_argument("--port", type=int, default=8080)
             sub.add_argument("--db", type=Path, help="SQLite file for server::load and server::save")
         if command == "transpile":
@@ -149,25 +246,53 @@ def main():
             sub.add_argument("--native-int", action="store_true",
                              help="use direct PHP arithmetic; all values must fit signed 64-bit integers")
     args = cli.parse_args()
-    files = [args.source] if args.source.is_file() else sorted(args.source.rglob("*.ai"))
-    if not files:
-        cli.error("no .ai files found")
     try:
+        if args.command == "init":
+            return init(args.directory)
+        if args.command == "exec":
+            from vm import execute
+            result = execute(args.archive, json.loads(args.args), json.loads(args.replay), args.limit)
+            print(json.dumps(external(result), ensure_ascii=False, separators=(",", ":")))
+            return
+        if getattr(args, "limit", None) is not None and args.limit < 1:
+            raise ValueError("instruction limit must be positive")
+        files = source_files(args.source)
+        if not files:
+            raise ValueError(f"{args.source}: no .ai files found")
         project = Project((p, p.read_text(encoding="utf-8")) for p in files)
         if args.command == "ctx":
             print(project.context(args.targets), end="")
             return
         program = check(Program(project))
+        use_vm = getattr(args, "vm", False) or getattr(args, "limit", None) is not None
+        compiled = None
+        if use_vm or args.command == "build":
+            from ai_compiler import build, compile_program
+            from vm import image
+            entry = args.handler if args.command == "serve" else getattr(args, "function", None)
+            data = compile_program(program, entry)
+            if args.command == "build":
+                root = args.source if args.source.is_dir() else args.source.parent
+                output = args.output or root / "build/app.pyz"
+                build(data, output)
+                print(f"Built {output} ({args.function})")
+                return
+            compiled = image(data)
         if args.command == "check":
-            print(f"{len(project.modules)} modules: syntax, types and effects OK")
+            if args.json:
+                print(json.dumps(dict(ok=True, modules=len(project.modules), diagnostics=[])))
+            else:
+                print(f"{len(project.modules)} modules: syntax, types and effects OK")
         elif args.command == "test":
-            print(f"{test(program)} tests passed")
+            count = test(program, compiled=compiled, limit=args.limit)
+            print(f"{count} tests passed")
         elif args.command == "run":
-            result = run(program, args.function, json.loads(args.args), json.loads(args.replay))
+            result = run(compiled or program, args.function, json.loads(args.args),
+                         json.loads(args.replay), limit=args.limit)
             print(json.dumps(external(result), ensure_ascii=False, separators=(",", ":")))
         elif args.command == "serve":
             from server_host import serve
-            serve(program, args.handler, args.port, args.db)
+            serve(compiled or program, args.handler, args.port, args.db)
         elif args.command == "transpile":
             from transpiler import transpile
             code = transpile(program, cli=args.cli, native_int=args.native_int, http=args.http)
@@ -178,7 +303,11 @@ def main():
             else:
                 print(code, end="")
     except (ValueError, OSError, RecursionError, OverflowError) as exc:
-        cli.error(str(exc))
+        if getattr(args, "json", False):
+            details = exc.details if isinstance(exc, Diagnostic) else dict(kind="input", message=str(exc))
+            print(json.dumps(dict(ok=False, diagnostics=[details])))
+            cli.exit(1)
+        cli.exit(1, f"ai: {exc}\n")
 
 
 if __name__ == "__main__":

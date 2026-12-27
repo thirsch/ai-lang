@@ -44,7 +44,9 @@ class PublicDownloads(unittest.TestCase):
                                      or p.endswith((".sqlite", ".key", ".pem", ".bundle")) for p in names))
         build(self.out)
         self.assertEqual((self.out / "SHA256SUMS").read_text(), sums)
-        self.assertIn(f'version():S="{self.version}";', (ROOT / "website/page.ai").read_text())
+        # A development checkout still links to the latest published downloads.
+        if not self.version.endswith("-dev"):
+            self.assertIn(f'version():S="{self.version}";', (ROOT / "website/page.ai").read_text())
 
     def test_interpreter_packages(self):
         for kind in ("starter", "examples"):

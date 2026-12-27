@@ -13,7 +13,7 @@ def downloads():
     common = {name: name for name in ("LICENSE", "VERSION", "CORE.txt")}
     python = {name: name for name in (
         "ai", "ai.py", "ai.lark", "requirements.txt", "checking.py", "decimal_value.py",
-        "interpreter.py", "language.py", "server_host.py", "transpiler.py",
+        "interpreter.py", "language.py", "server_host.py", "transpiler.py", "ai_compiler.py", "vm.py",
         "stdlib/server.ai", "stdlib/http.php", "runtime.php", "hello/hello.ai",
     )}
     home = {"src/home.ai": "starter/src/home.ai"}
@@ -30,8 +30,8 @@ def downloads():
 
 def build(output):
     version = (ROOT / "VERSION").read_text(encoding="ascii").strip()
-    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
-        raise ValueError("VERSION must be MAJOR.MINOR.PATCH")
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-dev)?", version):
+        raise ValueError("VERSION must be MAJOR.MINOR.PATCH with an optional -dev suffix")
     output.mkdir(parents=True, exist_ok=True)
     checksums = []
     for kind, files in downloads().items():

@@ -7,6 +7,22 @@ from lark import Token
 from decimal_value import Fixed
 
 
+class Diagnostic(ValueError):
+    """Source location shared by terminal diagnostics and editor integrations."""
+
+    def __init__(self, kind, source, at, message, symbol=None):
+        filename, text = source
+        line, column = at.line, at.column
+        self.details = dict(kind=kind, file=str(filename), line=line, column=column,
+                            message=message, symbol=symbol)
+        lines = text.split("\n")
+        excerpt = lines[line - 1].rstrip("\r") if 0 < line <= len(lines) else ""
+        pointer = " " * len(excerpt[:column - 1].expandtabs(4)) + "^"
+        context = f"{symbol}:{line}: " if symbol else ""
+        super().__init__(f"{filename}:{line}:{column}: {kind}: {context}{message}\n"
+                         f"  {excerpt.expandtabs(4)}\n  {pointer}")
+
+
 BUILTINS = set("""
 I D S B ok err some none len at div mod str range join decimal
 lookup put omit keys vals set incl excl members has slice reverse replace removeAt json
@@ -30,16 +46,17 @@ class Expr:
     data: object
     args: tuple
     line: int
+    column: int
     inferred: object = None
 
 
 def expression(module, tree):
     if isinstance(tree, Token):
         if tree.type == "NAME":
-            return Expr("var", str(tree), (), tree.line)
+            return Expr("var", str(tree), (), tree.line, tree.column)
         if tree.type == "DECIMAL":
-            return Expr("literal", Fixed.parse(tree), (), tree.line)
-        return Expr("literal", json.loads(tree), (), tree.line)
+            return Expr("literal", Fixed.parse(tree), (), tree.line, tree.column)
+        return Expr("literal", json.loads(tree), (), tree.line, tree.column)
 
     kind, c, line = str(tree.data), tree.children, tree.meta.line
 
@@ -47,14 +64,14 @@ def expression(module, tree):
         return expression(module, node)
 
     def make(op, data=None, nodes=()):
-        return Expr(op, data, tuple(map(sub, nodes)), line)
+        return Expr(op, data, tuple(map(sub, nodes)), line, tree.meta.column)
 
     if kind in ("yes", "no"):
         return make("literal", kind == "yes")
     if kind in ("sum", "product", "comparison", "conjunction", "disjunction"):
         left = sub(c[0])
         for op, right in zip(c[1::2], c[2::2]):
-            left = Expr("binary", str(op), (left, sub(right)), op.line)
+            left = Expr("binary", str(op), (left, sub(right)), op.line, op.column)
         return left
     if kind == "unary":
         return make(kind, str(c[0]), c[1:])
@@ -64,10 +81,10 @@ def expression(module, tree):
             if suffix.data == "update":
                 keys = [str(x.children[0]) for x in suffix.children]
                 values = tuple(sub(x.children[1]) for x in suffix.children)
-                left = Expr("update", keys, (left, *values), suffix.meta.line)
+                left = Expr("update", keys, (left, *values), suffix.meta.line, suffix.meta.column)
                 continue
             field = str(suffix.children[0]) if suffix.children else None
-            left = Expr("field" if field else "unwrap", field, (left,), suffix.meta.line)
+            left = Expr("field" if field else "unwrap", field, (left,), suffix.meta.line, suffix.meta.column)
         return left
     if kind == "list_value":
         return make("list", nodes=c[0].children if c else ())
@@ -119,28 +136,31 @@ class Function:
     line: int
 
 
-def fields(module, nodes):
+def fields(module, nodes, source):
     result = {}
     for node in nodes:
         key, value = node.children
         if key in result:
-            raise ValueError(f"@{module}:{key.line}: duplicate field or parameter {key}")
+            raise Diagnostic("declaration", source, key, f"duplicate field or parameter {key}")
         result[str(key)] = type_of(module, value)
     return result
 
 
 class Program:
     def __init__(self, project):
+        self.sources = project.sources
+        self.locations = {key: decl.meta for key, decl in project.symbols.items()}
         self.records = {}
         self.unions = {}
         self.tags = {}
         self.functions = {}
         self.tests = []
         for module, (_, decls) in project.modules.items():
+            source = self.sources[module]
             for decl in decls:
                 first, *rest = decl.children
                 if decl.data == "record":
-                    self.records[f"{module}::{first}"] = fields(module, rest)
+                    self.records[f"{module}::{first}"] = fields(module, rest, source)
                 elif decl.data == "union":
                     name = f"{module}::{first}"
                     variants = self.unions[name] = {}
@@ -154,11 +174,15 @@ class Program:
                                         expression(module, s.children[1])) for s in decl.children])
                 else:
                     name, *parts = first.children
-                    params = fields(module, [n for n in parts if n.data == "field"])
+                    params = fields(module, [n for n in parts if n.data == "field"], source)
                     result = type_of(module, parts[len(params)])
                     effects = [qualified(module, n) for n in parts[len(params)+1:]]
                     if len(set(effects)) != len(effects):
-                        raise ValueError(f"@{module}:{name.line}: duplicate effect")
+                        raise Diagnostic("effects", source, name, "duplicate effect")
                     body = expression(module, rest[0]) if rest else None
                     self.functions[f"{module}::{name}"] = Function(
                         params, result, set(effects), body, name.line)
+
+    def diagnostic(self, kind, symbol, message, at=None):
+        source = self.sources[symbol.split("::")[0]]
+        return Diagnostic(kind, source, at or self.locations[symbol], message, symbol)

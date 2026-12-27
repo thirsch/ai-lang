@@ -19,10 +19,23 @@ jobs:
       - run: python -m pip install -r requirements.txt
       - run: python ai.py check .
       - run: python ai.py test .
+      - run: python ai.py test . --vm
       - run: python -m unittest discover -s tests -v
       - run: python -m tools.downloads
       - run: sha256sum -c SHA256SUMS
         working-directory: dist/downloads
+
+  standalone:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - run: python -m pip install -r requirements.txt pyinstaller==6.22.3
+      - run: python -m tools.standalone
 
   php:
     runs-on: ubuntu-latest

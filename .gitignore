@@ -15,6 +15,7 @@ __pycache__/
 *.bundle
 *.zip
 *.pyc
+*.pyz
 .DS_Store
 /shared/
 health-auth.json
