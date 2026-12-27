@@ -42,6 +42,7 @@ RX;
     private array $tokens = [];
     private array $lines = [];
     private array $defined = [];
+    private array $parameters = [];
     private array $deps = [];
     private string $module;
 
@@ -116,6 +117,9 @@ RX;
             if ($prefix !== $this->module) $this->deps[$prefix] = true;
         }
         $name = $this->name($upper ?? (bool)preg_match('/^[A-Z]/', $this->peek()));
+        if ($prefix === $this->module && in_array($prefix.'::'.$name, $this->parameters, true)) {
+            $this->error('type parameters must be unqualified');
+        }
         if ($prefix === null && in_array($name, self::BUILTINS, true)) return $name;
         return ($prefix ?? $this->module).'::'.$name;
     }
@@ -155,7 +159,7 @@ RX;
         $this->need('@');
         $name = $this->module = $this->name();
         $this->need(';');
-        $records = $unions = $functions = $bodies = $tests = [];
+        $records = $unions = $functions = $bodies = $tests = $templates = $instances = [];
         while ($this->peek() !== '') {
             if ($this->take('#')) {
                 $samples = [$this->sample(true)];
@@ -169,20 +173,45 @@ RX;
                 $tests[] = $samples;
             } elseif (preg_match('/^[A-Z]/', $this->peek())) {
                 $key = $this->define(true);
-                if ($this->take('{')) {
+                if ($this->take('[')) {
+                    $params = [];
+                    do {
+                        $param = $this->name(true);
+                        $qualified = $this->module.'::'.$param;
+                        if (in_array($param, self::BUILTINS, true) || in_array($qualified, $params, true)) {
+                            $this->error("invalid type parameter $param");
+                        }
+                        $params[] = $qualified;
+                    } while ($this->take(','));
+                    $this->need(']');
+                    $this->need('{');
+                    $this->parameters = $params;
+                    $templates[$key] = [$params, $this->fields(true)];
+                    $this->parameters = [];
+                    $this->need('}');
+                } elseif ($this->take('{')) {
                     $records[$key] = $this->fields(true);
                     $this->need('}');
                 } else {
                     $this->need('=');
-                    do {
-                        $tag = $this->define(true);
-                        $payload = null;
-                        if ($this->take('(')) {
-                            $payload = $this->type();
-                            $this->need(')');
-                        }
-                        $unions[$key][$tag] = $payload;
-                    } while ($this->take('|'));
+                    if ($this->peek(1) === '[' || $this->peek(1) === '::') {
+                        $base = $this->ref(true);
+                        $this->need('[');
+                        $args = [];
+                        do { $args[] = $this->type(); } while ($this->take(','));
+                        $this->need(']');
+                        $instances[$key] = [$base, $args];
+                    } else {
+                        do {
+                            $tag = $this->define(true);
+                            $payload = null;
+                            if ($this->take('(')) {
+                                $payload = $this->type();
+                                $this->need(')');
+                            }
+                            $unions[$key][$tag] = $payload;
+                        } while ($this->take('|'));
+                    }
                 }
             } else {
                 $port = $this->take('$');
@@ -206,7 +235,12 @@ RX;
             }
             $this->need(';');
         }
-        $api = compact('records','unions','functions');
+        foreach ($templates as [$params]) {
+            foreach ($params as $param) {
+                if (isset($this->defined[explode('::', $param)[1]])) $this->error("invalid type parameter $param");
+            }
+        }
+        $api = compact('records','unions','functions','templates','instances');
         $deps = array_keys($this->deps);
         return compact('name','api','deps','bodies','tests');
     }

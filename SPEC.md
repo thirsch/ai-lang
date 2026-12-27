@@ -1,6 +1,6 @@
-# ai-lang 0.2 · Language specification
+# ai-lang 0.3 · Language specification
 
-**Draft**, implemented by the 0.3.0 tools. [Grammar](ai.lark) defines syntax;
+**Draft**, implemented by the 0.4 development tools. [Grammar](ai.lark) defines syntax;
 this document defines semantics. See [CORE.txt](CORE.txt) for a compact
 reference and [SPEC.de.md](SPEC.de.md) for German.
 
@@ -71,6 +71,33 @@ payload values. Types may be recursive; constructed values are finite.
 `p.{x:p.y,y:p.x}` constructs a record of the same type. Evaluate the receiver,
 then each new value once from left to right. Expressions see the original
 `p`. Preserve field order. Unknown, duplicate or mistyped fields are errors.
+
+### Generic records
+
+```ai
+@pairs;
+Pair[Left,Right]{first:Left,second:Right};
+Score=Pair[S,I];
+points(s:Score):I=s.second;
+#points(Score{first:"Ada",second:2})=2;
+```
+
+`Pair` is a record template. Its nonempty list of uppercase parameters is
+local to the field types. Parameters must be distinct and cannot collide
+with built-ins or declarations in their module. Use them unqualified.
+`Score=Pair[S,I];` declares a concrete nominal record with the fields
+`first:S,second:I`. The template may be qualified, as in `pairs::Pair[S,I]`.
+Substitute exactly one type argument per parameter, recursively within
+collection, option and result types. Check the resulting field types,
+including the element restriction on sets. Every argument must be a valid
+type even if its parameter is unused.
+
+Two specializations with different names are distinct types even when
+their arguments agree. Use the specialization name in signatures, literals,
+updates and `parse`. A template by itself is not a value type. Inline
+application in a type position, generic functions and generic variants are
+outside this draft. Context extraction includes both the specialization
+and its template. No template parameters are emitted in JSON.
 
 ## 4. Functions and type checking
 

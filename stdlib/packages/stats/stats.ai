@@ -1,0 +1,29 @@
+@stats;
+
+sum(xs:[I]):I=fold(xs,0,s,x:s+x);
+#sum([])=0;
+#sum([-2,3,7])=8;
+
+mean(xs:[I]):D?=div(decimal(sum(xs)),decimal(len(xs)));
+#mean([])=none();
+#mean([2,3])=some(2.5);
+
+minimum(xs:[I]):I?=some(fold(xs,at(xs,0)?,m,x:{x<m=>x;m}));
+#minimum([])=none();
+#minimum([7,-1,3])=some(-1);
+
+maximum(xs:[I]):I?=some(fold(xs,at(xs,0)?,m,x:{x>m=>x;m}));
+#maximum([])=none();
+#maximum([-7,-1,-3])=some(-1);
+
+median(xs:[I]):D?={
+  ys=sort(xs,x:x);
+  n=len(ys);
+  n==0=>none();
+  mid=div(n,2)?;
+  mod(n,2)?==1=>some(decimal(at(ys,mid)?));
+  div(decimal(at(ys,mid-1)?+at(ys,mid)?),2.0)
+};
+#median([])=none();
+#median([7,3,2])=some(3.0);
+#median([7,1,2,6])=some(4.0);

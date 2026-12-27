@@ -1,0 +1,16 @@
+@text;
+
+startsWith(s:S,prefix:S):B=slice(s,0,len(prefix))==prefix;
+#startsWith("ai-lang","ai")=true;
+#startsWith("a","ab")=false;
+
+endsWith(s:S,suffix:S):B=slice(s,len(s)-len(suffix),len(suffix))==suffix;
+#endsWith("a🌐","🌐")=true;
+#endsWith("ai","")=true;
+
+chars(s:S):[S]=map(range(len(s)),i:slice(s,i,1));
+#chars("a🌐")=["a","🌐"];
+
+repeat(s:S,n:I):S=join(map(range(n),i:s),"");
+#repeat("ab",3)="ababab";
+#repeat("ab",-1)="";

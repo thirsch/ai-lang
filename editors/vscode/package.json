@@ -1,0 +1,30 @@
+{
+  "name": "ai-lang",
+  "displayName": "ai-lang",
+  "description": "Language support for ai-lang: completion, signatures, definitions and compiler diagnostics.",
+  "publisher": "thirsch",
+  "version": "0.4.0-dev",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/thirsch/ai-lang.git" },
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Programming Languages"],
+  "main": "./extension.js",
+  "files": ["extension.js", "symbols.js", "grammar.json", "language.json", "LICENSE", "README.md"],
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": false },
+    "virtualWorkspaces": { "supported": false }
+  },
+  "contributes": {
+    "languages": [{ "id": "ai-lang", "aliases": ["ai-lang"], "extensions": [".ai"], "configuration": "./language.json" }],
+    "grammars": [{ "language": "ai-lang", "scopeName": "source.ai-lang", "path": "./grammar.json" }],
+    "configuration": {
+      "title": "ai-lang",
+      "properties": {
+        "ai-lang.executable": {
+          "type": "string", "default": "ai", "scope": "machine",
+          "description": "Path to the ai-lang CLI (0.4 development build or later)."
+        }
+      }
+    }
+  }
+}

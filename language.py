@@ -146,6 +146,12 @@ def fields(module, nodes, source):
     return result
 
 
+def substitute(t, bindings):
+    if isinstance(t, tuple):
+        return (t[0], *(substitute(child, bindings) for child in t[1:]))
+    return bindings.get(t, t)
+
+
 class Program:
     def __init__(self, project):
         self.sources = project.sources
@@ -155,12 +161,26 @@ class Program:
         self.tags = {}
         self.functions = {}
         self.tests = []
+        self.templates = {}
+        self.specializations = {}
         for module, (_, decls) in project.modules.items():
             source = self.sources[module]
             for decl in decls:
                 first, *rest = decl.children
                 if decl.data == "record":
                     self.records[f"{module}::{first}"] = fields(module, rest, source)
+                elif decl.data == "template":
+                    key = f"{module}::{first}"
+                    params = []
+                    for token in rest[0].children:
+                        param = f"{module}::{token}"
+                        if token in BUILTINS or param in project.symbols or param in params:
+                            raise Diagnostic("declaration", source, token, f"invalid type parameter {token}")
+                        params.append(param)
+                    self.templates[key] = params, fields(module, rest[1:], source)
+                elif decl.data == "specialization":
+                    key = f"{module}::{first}"
+                    self.specializations[key] = resolve(module, rest[0]), [type_of(module, t) for t in rest[1:]]
                 elif decl.data == "union":
                     name = f"{module}::{first}"
                     variants = self.unions[name] = {}
@@ -182,6 +202,15 @@ class Program:
                     body = expression(module, rest[0]) if rest else None
                     self.functions[f"{module}::{name}"] = Function(
                         params, result, set(effects), body, name.line)
+
+        for key, (base, args) in self.specializations.items():
+            if base not in self.templates:
+                raise self.diagnostic("type", key, f"expected a generic record, got {base}")
+            params, members = self.templates[base]
+            if len(args) != len(params):
+                raise self.diagnostic("type", key, f"{base} expects {len(params)} type arguments")
+            bindings = dict(zip(params, args))
+            self.records[key] = {field: substitute(t, bindings) for field, t in members.items()}
 
     def diagnostic(self, kind, symbol, message, at=None):
         source = self.sources[symbol.split("::")[0]]

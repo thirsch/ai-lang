@@ -17,8 +17,10 @@ final class Symbols
     public function __construct(array $interfaces)
     {
         $reserved = explode(' ', 'abstract and array as break callable case catch class clone const continue declare default die do echo else elseif empty enddeclare endfor endforeach endif endswitch endwhile enum eval exit extends final finally fn for foreach function global goto if implements include include_once instanceof insteadof interface isset list match namespace new or print private protected public readonly require require_once return static switch throw trait try unset use var while xor yield true false null');
-        $used = [];
+        $used = $templates = $instances = [];
         foreach ($interfaces as $module => $api) {
+            $templates += $api['templates'];
+            $instances += $api['instances'];
             $this->records += $api['records'];
             $this->unions += $api['unions'];
             $this->functions += $api['functions'];
@@ -36,6 +38,19 @@ final class Symbols
                 $this->names[$key] = $name;
             }
         }
+        foreach ($instances as $key => [$base, $args]) {
+            if (!isset($templates[$base])) throw new RuntimeException("$key: expected a generic record");
+            [$params, $fields] = $templates[$base];
+            if (count($params) !== count($args)) throw new RuntimeException("$key: wrong number of type arguments");
+            $bindings = array_combine($params, $args);
+            foreach ($fields as $field => $type) $this->records[$key][$field] = self::replace($type, $bindings);
+        }
+        foreach ($templates as $key => [$params, $fields]) {
+            foreach ($fields as $t) $this->validate(self::replace($t, array_fill_keys($params, 'I')), $key);
+        }
+        foreach ($instances as $key => [, $args]) {
+            foreach ($args as $type) $this->validate($type, $key);
+        }
         foreach ($this->records + $this->unions as $key => $fields) {
             foreach ($fields as $type) if ($type !== null) $this->validate($type, $key);
         }
@@ -46,6 +61,12 @@ final class Symbols
                 if (empty($this->functions[$port]['port'])) throw new RuntimeException("$key: unknown port $port");
             }
         }
+    }
+
+    private static function replace($type, array $bindings)
+    {
+        if (!is_array($type)) return $bindings[$type] ?? $type;
+        return array_map(fn($child) => self::replace($child, $bindings), $type);
     }
 
     public function validate($t, string $owner): void

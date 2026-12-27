@@ -17,7 +17,13 @@ Das erzeugte Programm läuft auch mit `python3 ../gruss/build/app.pyz`.
 Die eigenständige CLI bringt Python mit. Sie kann ein Programm ohne separate
 Python-Installation kompilieren und ausführen.
 
-**ai-lang 0.3.0 · Experimentelle Programmiersprache für KI-Agenten.**
+Mit Go ab 1.22 auf dem Build-Rechner liefert `./ai build ../gruss --native`
+eine eigenständig ausführbare Datei `../gruss/build/app`. Sie enthält die
+Laufzeit und braucht am Ziel weder Go noch Python oder PHP. Weitere Neuerungen
+sind [generische Records](samples/generics/pairs.ai), [lokale Pakete](docs/packages.md),
+die Bibliotheken `std:stats` und `std:text` sowie die [VS-Code-Erweiterung](editors/vscode/).
+
+**ai-lang 0.4.0-dev · Experimentelle Programmiersprache für KI-Agenten.**
 Jede Funktion hat eine vollständige Signatur und kann eigene Testfälle tragen.
 Ein Modell kann gezielt eine Funktion laden und die Implementierungen ihrer
 Abhängigkeiten zunächst auslassen.
@@ -74,7 +80,7 @@ lösen eine erneute Prüfung der abhängigen Module aus. Bei einem Syntax- oder
 Typfehler bleibt die letzte erfolgreich erstellte Version aktiv.
 
 Der Server braucht PHP ab 8.1 (64 Bit). Der PHP-Transpiler und die
-Python-Werkzeuge verwenden dieselbe Sprachversion 0.2.
+Python-Werkzeuge verwenden denselben Sprachentwurf 0.3.
 
 ```sh
 php jit/cli.php build examples build/cache
@@ -319,7 +325,7 @@ Gemessen mit `o200k_base` an den sechs Funktionen der drei Beispielmodule:
 
 | Eingabe | Tokens |
 |---|---:|
-| Kurzreferenz, einmalig | 548 |
+| Kurzreferenz, einmalig | 577 |
 | Alle Quelldateien | 481 |
 | Alle Funktionen im kompakten Kontextformat | 472 |
 | Nur `store::quote` samt Typen, Signaturen und Fällen | 129 |

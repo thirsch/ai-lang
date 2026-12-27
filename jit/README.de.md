@@ -1,4 +1,4 @@
-# ai-lang 0.3.0 auf PHP und ALL-INKL
+# ai-lang auf PHP und ALL-INKL
 
 [English](README.md)
 

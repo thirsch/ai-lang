@@ -98,6 +98,18 @@ class JIT(unittest.TestCase):
         path.unlink()
         self.assertIn("unknown type", self.cli("build", fail=True))
 
+    def test_generic_cache_invalidation(self):
+        self.source("types", "Box[T]{value:T};")
+        self.source("numbers", "Number=types::Box[I];")
+        self.source("app", "get(n:numbers::Number):I=n.value;#get(numbers::Number{value:3})=3;")
+        self.assertEqual(self.cli("test"), "1 tests passed\n")
+        previous = self.build()
+        self.source("types", "Box[T]{value:[T]};")
+        self.cli("build", fail=True)
+        self.assertEqual(json.loads((self.cache / "current.json").read_text())["id"], previous["id"])
+        self.source("app", "get(n:numbers::Number):[I]=n.value;")
+        self.assertEqual(set(self.build()["rebuilt"]), {"types", "numbers", "app"})
+
     def test_reject_invalid_grammar_types_and_effects(self):
         for invalid in (
             "f():I=;", "f(x:I,x:B):I=x;", "f():I=1<2<3;", "f():I=oops();",
@@ -106,6 +118,8 @@ class JIT(unittest.TestCase):
             "f():I=1;#f()=1+0;", "f():I=2;#f()=1~[f()=2];",
             "$p():I;f():I=p();", "$p():I;f():I~p=g();g():I~p=f();",
             "f(x:I?):I!S=ok(x?);", "f():Set[B]=set(true);", "f():I=01;",
+            "Box[T,T]{x:T};", "Box[I]{x:I};", "Box[T]{x:T};Bad=Box[I,S];",
+            "Box[T]{xs:Set[T]};Bad=Box[B];", "Box[T]{x:T};f(x:Box):I=0;",
         ):
             with self.subTest(invalid=invalid):
                 self.source("bad", invalid)

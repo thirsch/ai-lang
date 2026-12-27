@@ -1,0 +1,13 @@
+@batch;
+
+total(n:I,count:I):[I]=map(range(count),i:workloads::total(n));
+#total(4,2)=[6,6];
+
+pipeline(n:I,count:I):[I]=map(range(count),i:workloads::pipeline(n));
+#pipeline(5,2)=[14,14];
+
+calls(n:I,count:I):[I]=map(range(count),i:workloads::calls(n));
+#calls(4,2)=[10,10];
+
+fib(n:I,count:I):[I]=map(range(count),i:workloads::fib(n));
+#fib(10,2)=[55,55];

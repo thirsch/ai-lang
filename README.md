@@ -6,8 +6,9 @@ examples. Ask the tools for more context when you need it.
 
 [Try it in your browser](https://ai-lang.thirsch.de/) · [Downloads](https://github.com/thirsch/ai-lang/releases/tag/v0.3.0) · [Language reference](SPEC.md) · [Deutsch](README.de.md)
 
-**Development version: 0.4.0-dev.** This checkout adds a bytecode compiler,
-VM and standalone CLI build. The published 0.3.0 archives predate these tools.
+**Development version: 0.4.0-dev.** This checkout adds native compilation,
+a bytecode VM, generic records, offline packages and a VS Code extension.
+The published 0.3.0 archives predate these tools.
 
 ```ai
 @hello;
@@ -63,6 +64,32 @@ The [standalone CLI](docs/compiler.md) bundles Python so `ai run` and
 Use `./ai check ../greeting --json` for file, line and column diagnostics
 in editor or agent integrations.
 
+### Build a native program
+
+Install Go 1.22+ on the build machine. Run:
+
+```sh
+./ai test samples/generics --native
+./ai build samples/generics pairs::rank --native -o build/rank
+./build/rank '[[{"first":"Ada","second":4},{"first":"Lin","second":8}]]'
+```
+
+Expect `["Lin","Ada"]`. The [example](samples/generics/pairs.ai) defines
+`Pair[Left,Right]` and specializes it as `Score=Pair[S,I]`. The binary
+includes the runtime and runs without Python, PHP or a Go installation.
+See the [native compiler guide](docs/compiler.md#native-executables).
+
+### Add a library or connect an editor
+
+```sh
+./ai add std:stats --project ../greeting
+./ai run ../greeting stats::median '[[7,1,2,6]]'
+```
+
+Expect `{"some":"4.0"}`. See [offline packages](docs/packages.md) for
+local dependencies, lock files and PHP export. The [VS Code extension](editors/vscode/)
+provides completions, hover signatures, definitions and compiler diagnostics.
+
 ## Published downloads (0.3.0)
 
 Prefer a download? Each archive includes its own instructions.
@@ -117,17 +144,18 @@ The [card table](demo/table.ai) is a separate local SQLite example.
 |---|---|
 | [Reference interpreter](interpreter.py) | Checks and evaluates `.ai` programs in Python. `run`, `test` and `serve` use this path. |
 | [Bytecode compiler and VM](docs/compiler.md) | `build` creates portable programs. `run --vm`, `test --vm` and `serve --vm` execute checked source on the VM. |
+| [Native compiler](native_build.py) | `build --native` lowers checked expressions to Go and links a machine-code executable. `test --native` runs the inline tests through that backend. |
 | [Optional transpiler](transpiler.py) | `./ai transpile examples -o app.php` emits PHP functions you can call from an existing application. |
 | [Optional PHP runtime](jit/README.md) | Parses, checks and compiles changed modules on demand using PHP alone. |
 
 The language is defined by the [grammar](ai.lark) and [specification](SPEC.md).
-The **0.4.0 development tools** implement the **0.2 language draft**.
-The VM runs in Python. Native machine-code generation remains future work.
+The **0.4.0 development tools** implement the **0.3 language draft**.
+The VM runs in Python. Native binaries use a separate runtime written in Go.
 See [implementation ideas](docs/roadmap.md) and [release notes](CHANGELOG.md).
 
 ## Work with the project
 
-- [Compact model reference](CORE.txt) · [Agent workflow](docs/ai-workflow.md) · [Context measurements](docs/benchmarks.md)
+- [Compact model reference](CORE.txt) · [Agent workflow](docs/ai-workflow.md) · [Context and execution benchmarks](docs/benchmarks.md)
 - [Language features in executable examples](tests/fixtures/features.ai) · [HTTP standard library](stdlib/server.ai)
 - [Contributing and testing](CONTRIBUTING.md) · [Optional SSH deployment](docs/deployment/all-inkl.md)
 

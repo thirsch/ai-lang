@@ -1,0 +1,10 @@
+@pairs;
+Pair[Left,Right]{first:Left,second:Right};
+Score=Pair[S,I];
+Point=Pair[D,D];
+
+rank(xs:[Score]):[S]=map(sort(xs,x:-x.second),x:x.first);
+#rank([Score{first:"Ada",second:2},Score{first:"Sam",second:5}])=["Sam","Ada"];
+
+swap(p:Point):Point=p.{first:p.second,second:p.first};
+#swap(Point{first:1.0,second:2.0})=Point{first:2.0,second:1.0};

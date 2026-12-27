@@ -1,6 +1,7 @@
 """Monomorphic type inference and whole-project effect checking."""
 
 from decimal_value import Fixed
+from language import substitute
 
 NUMERIC = ("I", "D")
 ORDERED = ("I", "D", "S")
@@ -46,6 +47,14 @@ def valid(program, t, owner):
 
 
 def check(program):
+    for name, (params, members) in program.templates.items():
+        # Check unused templates too. Set element constraints are rechecked
+        # with the concrete arguments at every specialization.
+        for t in members.values():
+            valid(program, substitute(t, dict.fromkeys(params, "I")), name)
+    for name, (_, args) in program.specializations.items():
+        for t in args:
+            valid(program, t, name)
     for name, members in (program.records | program.unions).items():
         for t in members.values():
             valid(program, t, name)

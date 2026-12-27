@@ -1,0 +1,15 @@
+{
+  "scopeName": "source.ai-lang",
+  "patterns": [
+    { "name": "comment.line.double-slash.ai-lang", "match": "//.*$" },
+    { "name": "string.quoted.double.ai-lang", "begin": "\"", "end": "\"", "patterns": [
+      { "name": "constant.character.escape.ai-lang", "match": "\\\\." }
+    ] },
+    { "name": "entity.name.namespace.ai-lang", "match": "@[a-z]\\w*|\\b[a-z]\\w*(?=::)" },
+    { "name": "keyword.control.ai-lang", "match": "\\b(case|keep|fold|sort|map|parse|dict)\\b|=>|[?$#~]" },
+    { "name": "constant.language.ai-lang", "match": "\\b(true|false|some|none|ok|err)\\b" },
+    { "name": "storage.type.ai-lang", "match": "\\b[A-Z]\\w*\\b" },
+    { "name": "entity.name.function.ai-lang", "match": "\\b[a-z]\\w*(?=\\s*\\()" },
+    { "name": "constant.numeric.ai-lang", "match": "\\b[0-9]+(\\.[0-9]+)?\\b" }
+  ]
+}

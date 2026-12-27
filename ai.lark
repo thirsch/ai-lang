@@ -1,9 +1,12 @@
-// ai-lang 0.2. Start rules: program, context.
+// ai-lang 0.3 draft. Start rules: program, context.
 program: module
 context: module+
 module: "@" NAME ";" decl*
-?decl: record | union | port | function | stub | example
+?decl: record | template | specialization | union | port | function | stub | example
 record: TYPE "{" field ("," field)* "}" ";"
+template: TYPE "[" parameters "]" "{" field ("," field)* "}" ";"
+parameters: TYPE ("," TYPE)*
+specialization: TYPE "=" upper "[" type ("," type)* "]" ";"
 union: TYPE "=" variant ("|" variant)* ";"
 variant: TYPE ["(" type ")"]
 field: NAME ":" type

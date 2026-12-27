@@ -14,6 +14,7 @@ from lark import Lark, UnexpectedInput
 from checking import check
 from interpreter import external, run, test
 from language import BUILTINS, Diagnostic, Program, qualified
+import packages
 
 @lru_cache(maxsize=1)
 def parser():
@@ -32,9 +33,10 @@ def __getattr__(name):
 
 
 def reference_sites(module, tree):
+    params = set(tree.children[1].children) if tree.data == "template" else set()
     for ref in tree.iter_subtrees():
         if ref.data in ("path", "upper"):
-            if len(ref.children) == 1 and ref.children[0] in BUILTINS:
+            if len(ref.children) == 1 and (ref.children[0] in BUILTINS or ref.children[0] in params):
                 continue
             yield qualified(module, ref), ref.meta
 
@@ -142,6 +144,22 @@ class Project:
             raise ValueError(f"expected function: {key}")
         return decl
 
+    def index(self):
+        """Return source declarations for navigation and completion in editors."""
+        for key, decl in self.symbols.items():
+            module, name = key.split("::")
+            path, text = self.sources[module]
+            head = decl.children[0] if decl.data in ("function", "port") else decl
+            token = head.children[0]
+            kind = str(decl.data)
+            if kind == "union" and token != name:
+                token = next(v.children[0] for v in decl.children[1:] if v.children[0] == name)
+                kind = "variant"
+            signature = text[head.meta.start_pos:head.meta.end_pos]
+            params = [str(n.children[0]) for n in head.children if getattr(n, "data", None) == "field"]
+            yield dict(module=module, name=name, kind=kind, signature=signature, params=params,
+                       file=str(Path(path).resolve()), line=token.line, column=token.column)
+
     def context(self, targets):
         # Select all roots first: recursion must never downgrade a body to a stub.
         selected = {}
@@ -182,18 +200,9 @@ def init(directory):
     path = directory / "main.ai"
     with path.open("x", encoding="utf-8") as file:
         file.write('@main;\n\nmain():S="Hello, ai-lang!";\n#main()="Hello, ai-lang!";\n')
+    packages.init(directory)
     print(f"Created {path}")
     print(f"Next: ai test {directory}  |  ai run {directory}  |  ai build {directory}")
-
-
-def source_files(source):
-    if source.is_file():
-        return [source]
-    found = []
-    for folder, dirs, names in os.walk(source):
-        dirs[:] = [d for d in dirs if d not in (".git", ".venv", "node_modules")]
-        found.extend(Path(folder, name) for name in names if name.endswith(".ai"))
-    return sorted(found)
 
 
 def main():
@@ -205,6 +214,16 @@ def main():
     commands = cli.add_subparsers(dest="command", required=True)
     new = commands.add_parser("init", help="create a project with an executable example")
     new.add_argument("directory", type=Path, nargs="?", default=Path("."))
+    for operation, summary in (("add", "add a relative package path or std: library"),
+                               ("remove", "remove a dependency by name"),
+                               ("lock", "refresh reviewed dependency hashes"),
+                               ("vendor", "export checked sources to a new directory")):
+        sub = commands.add_parser(operation, help=summary)
+        sub.add_argument("--project", dest="source", type=Path, default=Path("."))
+        if operation in ("add", "remove"):
+            sub.add_argument("dependency")
+        if operation == "vendor":
+            sub.add_argument("output", type=Path)
     runner = commands.add_parser("exec", help="run a compiled .pyz with the bundled VM")
     runner.add_argument("archive", type=Path)
     runner.add_argument("args", nargs="?", default="[]", help="JSON argument array")
@@ -212,8 +231,9 @@ def main():
     runner.add_argument("--limit", type=int, help="maximum VM instructions")
     for command, summary in {
         "check": "validate syntax, types and effects", "ctx": "extract function context",
+        "symbols": "print the project symbol index as JSON",
         "run": "execute a function (default: main::main)", "test": "execute inline examples",
-        "build": "compile an entry point to a portable .pyz executable",
+        "build": "compile an entry point to a .pyz or a native executable",
         "serve": "start a local HTTP server", "transpile": "export PHP",
     }.items():
         sub = commands.add_parser(command, help=summary)
@@ -227,6 +247,8 @@ def main():
             sub.add_argument("function", nargs="?", default="main::main", metavar="module::function")
         if command == "build":
             sub.add_argument("-o", "--output", type=Path, help="output path (default: build/app.pyz)")
+        if command in ("build", "test"):
+            sub.add_argument("--native", action="store_true", help="compile to machine code using Go")
         if command in ("run", "test"):
             sub.add_argument("--vm", action="store_true", help="execute on the bytecode VM")
             sub.add_argument("--limit", type=int, help="maximum VM instructions per invocation (implies --vm)")
@@ -249,6 +271,8 @@ def main():
     try:
         if args.command == "init":
             return init(args.directory)
+        if args.command in ("add", "remove", "lock"):
+            return packages.change(args.source, args.command, getattr(args, "dependency", None))
         if args.command == "exec":
             from vm import execute
             result = execute(args.archive, json.loads(args.args), json.loads(args.replay), args.limit)
@@ -256,15 +280,32 @@ def main():
             return
         if getattr(args, "limit", None) is not None and args.limit < 1:
             raise ValueError("instruction limit must be positive")
-        files = source_files(args.source)
-        if not files:
+        sources = packages.sources(args.source)
+        if not sources:
             raise ValueError(f"{args.source}: no .ai files found")
-        project = Project((p, p.read_text(encoding="utf-8")) for p in files)
+        project = Project(sources)
         if args.command == "ctx":
             print(project.context(args.targets), end="")
             return
+        if args.command == "symbols":
+            print(json.dumps(list(project.index())))
+            return
         program = check(Program(project))
+        if args.command == "vendor":
+            return packages.vendor(project, args.output)
         use_vm = getattr(args, "vm", False) or getattr(args, "limit", None) is not None
+        if getattr(args, "native", False):
+            from native_build import build_native, test_native
+            if use_vm:
+                raise ValueError("--native cannot be combined with --vm or --limit")
+            if args.command == "test":
+                print(test_native(program))
+            else:
+                root = args.source if args.source.is_dir() else args.source.parent
+                output = args.output or root / ("build/app.exe" if os.name == "nt" else "build/app")
+                build_native(program, args.function, output)
+                print(f"Built {output} ({args.function}, native)")
+            return
         compiled = None
         if use_vm or args.command == "build":
             from ai_compiler import build, compile_program
@@ -297,7 +338,7 @@ def main():
             from transpiler import transpile
             code = transpile(program, cli=args.cli, native_int=args.native_int, http=args.http)
             if args.output:
-                if args.output.resolve() in {file.resolve() for file in files}:
+                if args.output.resolve() in {file.resolve() for file, _ in sources}:
                     cli.error("output would overwrite a source file")
                 args.output.write_text(code, encoding="utf-8")
             else:

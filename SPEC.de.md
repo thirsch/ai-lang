@@ -1,4 +1,4 @@
-# ai-lang 0.2 · Sprachspezifikation
+# ai-lang 0.3 · Sprachspezifikation
 
 [English](SPEC.md)
 
@@ -85,6 +85,29 @@ Typdeklarationen sind zulässig; konstruierte Werte sind immer endlich.
 und danach alle neuen Feldwerte werden von links nach rechts einmal ausgewertet.
 Die Ausdrücke sehen den bisherigen Wert von `p`. Die Feldreihenfolge bleibt
 erhalten. Unbekannte, doppelte und falsch typisierte Felder sind Fehler.
+
+### Generische Records
+
+```ai
+@pairs;
+Pair[Left,Right]{first:Left,second:Right};
+Score=Pair[S,I];
+points(s:Score):I=s.second;
+#points(Score{first:"Ada",second:2})=2;
+```
+
+`Pair` ist eine Vorlage. Die großgeschriebenen Typparameter gelten nur für
+die Feldtypen, sind eindeutig und dürfen weder reservierte Namen noch
+Deklarationen des Moduls verdecken. Sie werden ohne Modulpräfix verwendet.
+`Score=Pair[S,I];` erzeugt einen eigenen Record mit `first:S,second:I`.
+Auch `pairs::Pair[S,I]` ist als Vorlage zulässig. Pro Parameter ist genau
+ein gültiger Typ erforderlich. Die Ersetzung gilt rekursiv in Sammlungen,
+Optionen und Ergebnissen. Die Regeln für `Set` gelten nach der Ersetzung.
+
+Zwei verschieden benannte Spezialisierungen sind verschiedene Typen.
+Für Signaturen, Literale und `parse` wird der konkrete Name verwendet.
+`ctx` nimmt Vorlage und Spezialisierung auf. Generische Funktionen, Varianten
+und direkte Typanwendungen in Signaturen gehören nicht zu diesem Entwurf.
 
 ## 4. Funktionen und Typprüfung
 

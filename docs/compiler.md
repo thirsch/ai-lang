@@ -18,12 +18,50 @@ uses the archive's embedded VM on Python 3.10+ with `site` disabled. You
 can copy the archive to another machine without the project or Lark.
 On Unix the executable bit and shebang also allow `./build/bill.pyz`.
 
-`ai init` creates a `main.ai` in a new or empty directory. From a project
+`ai init` creates `main.ai` and [a package manifest](packages.md) in a new
+or empty directory. From a project
 directory, `ai check`, `ai test`, `ai run` and `ai build` default to `.`.
 `run` and `build` select `main::main` when no entry point is supplied. This
 is a CLI convention. The language permits any named function as an entry.
 `ai build` writes `build/app.pyz` by default, using an atomic replacement.
 It checks the entire project. Run `ai test` separately to execute examples.
+
+## Native executables
+
+With Go 1.22+ on `PATH`, or at `.venv/bin/go` in a checkout:
+
+```sh
+./ai test examples --native
+./ai build examples store::quote --native -o build/quote
+./build/quote '["a"]' --replay '[["store::load",["a"],{"ok":[{"qty":2,"cents":70}]}]]'
+```
+
+The result is `{"ok":140}`. Without `-o`, the default is `build/app`
+under the source directory (`build/app.exe` on Windows). Existing source
+files and unrelated binaries are protected. A successful build replaces
+the previous ai-lang executable atomically. Use a separate output per target.
+
+The [backend](../native_build.py) emits Go functions and control flow from
+the checked expression tree, then invokes the local Go compiler with cgo
+and module downloads disabled. It includes the [native runtime](../native/runtime.go)
+for typed JSON, immutable collections, replay and arithmetic. Machine integers
+promote to arbitrary precision on overflow. Decimal operations use integer
+millionths. The output is a program for one OS and architecture. Only Linux
+x86-64 has been exercised here. The compiler frontend still uses Python.
+
+For pure integer arithmetic in `map`, `keep` and `fold`, the compiler can
+generate a loop with checked 64-bit operations and inline one level of
+arithmetic calls. If an input or intermediate result exceeds that range,
+the runtime repeats the pure loop with arbitrary precision. The input and
+initial accumulator are evaluated only once, including any external calls.
+Loops with effects or early returns use the general implementation directly.
+
+`test --native` builds a separate temporary executable with all inline
+examples and their ordered traces. Ordinary application binaries include
+the entry point and reachable functions. Use trusted code. Native execution
+uses the Go call stack and has no VM instruction limit. CLI ports require
+`--replay`; compiling an HTTP handler produces a function that accepts JSON
+requests, not a listening server. Use `serve` for local HTTP.
 
 ## Work with external calls
 

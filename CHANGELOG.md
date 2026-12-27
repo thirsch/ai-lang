@@ -2,6 +2,14 @@
 
 ## 0.4.0 — Unreleased
 
+- Compile native executables and inline tests through Go, with checked
+  integer loops. Compare latency, throughput and peak memory with Python
+  and PHP using `python -m tools.compare` and `--batch 32`.
+- Introduce language draft 0.3 with generic record templates and named
+  specializations across all backends.
+- Resolve local packages, verify dependency locks and export sources for
+  PHP. Include `std:stats` and `std:text`.
+- Provide a VS Code extension with diagnostics and symbol completion.
 - Create a project with `ai init`. Compile a function with `ai build` and
   run it with `ai exec` or Python's standard library.
 - Use `--vm` for source execution, tests and HTTP handlers. The stack VM

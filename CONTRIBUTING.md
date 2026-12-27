@@ -12,6 +12,11 @@ Write public documentation and error messages in English.
 .venv/bin/python -m tools.downloads
 ```
 
+With Go 1.22+ available, also run `./ai test . --native`. For the VS Code
+extension use Node 24, `PYTHON=.venv/bin/python node --test tests/editor.test.js`
+and `.venv/bin/python -m tools.vsix` with `@vscode/vsce` 4.1.1 on `PATH`.
+The VSIX is written under `dist/`. No marketplace upload is performed.
+
 The interpreter works without PHP. Optional integration tests detect `php`
 on `PATH` or in `.venv/bin/`. Use 64-bit PHP 8.5 with both `sqlite3` and
 `pdo_sqlite` for the full suite. The hosting deployer additionally requires
