@@ -4,7 +4,6 @@ import http.client
 import json
 import subprocess
 import tempfile
-import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
@@ -114,7 +113,6 @@ class Release(unittest.TestCase):
         folder = self.prepare("probe")
         config = folder / "health-config.php"
         self.assertIn("'cache_ttl_seconds' => 10", config.read_text())
-        config.write_text(config.read_text().replace("'cache_ttl_seconds' => 10", "'cache_ttl_seconds' => 1"))
         state = self.shared / "health-cache/health-state.json"
         with web(folder, "health.php") as a, web(folder, "health.php") as b:
             self.assertEqual(self.health(a, False)[0], 401)
@@ -134,7 +132,10 @@ class Release(unittest.TestCase):
             }))
             self.assertEqual(self.health(b)[:2], (503, "WAIT"))
             (folder / "public/assets/site.js").unlink()
-            time.sleep(1.05)
+            # Expire the private fixture deterministically, even on a busy CI runner.
+            cached = json.loads(state.read_bytes())
+            cached["not_before"] -= 10
+            state.write_text(json.dumps(cached))
             status, cache, error = self.health(a)
             self.assertEqual((status, cache, error["deployed_at"]), (503, "MISS", stamp))
             self.assertNotEqual(error["check_id"], report["check_id"])

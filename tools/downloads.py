@@ -14,7 +14,8 @@ def downloads():
     python = {name: name for name in (
         "ai", "ai.py", "ai.lark", "requirements.txt", "checking.py", "decimal_value.py",
         "interpreter.py", "language.py", "server_host.py", "transpiler.py", "ai_compiler.py", "vm.py",
-        "packages.py", "native_build.py", "native/runtime.go",
+        "packages.py", "registry.py", "native_build.py", "native/runtime.go",
+        "native/http.go", "native/sqlite.go", "native/vm.go", "native/go.mod", "native/go.sum",
         "stdlib/packages/stats/ai.json", "stdlib/packages/stats/stats.ai",
         "stdlib/packages/text/ai.json", "stdlib/packages/text/text.ai",
         "stdlib/server.ai", "stdlib/http.php", "runtime.php", "hello/hello.ai",
@@ -23,6 +24,7 @@ def downloads():
     samples = {name: name for name in (
         "examples/bill.ai", "examples/store.ai", "examples/view.ai", "demo/table.ai",
         "website/numbers.ai", "tests/fixtures/features.ai", "samples/generics/pairs.ai",
+        "samples/generics/collections.ai",
     )}
     return {
         "starter": common | python | home | {"README.md": "docs/downloads/starter.md"},

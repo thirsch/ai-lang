@@ -95,9 +95,26 @@ type even if its parameter is unused.
 Two specializations with different names are distinct types even when
 their arguments agree. Use the specialization name in signatures, literals,
 updates and `parse`. A template by itself is not a value type. Inline
-application in a type position, generic functions and generic variants are
-outside this draft. Context extraction includes both the specialization
+application in a type position is outside this draft. Context extraction includes both the specialization
 and its template. No template parameters are emitted in JSON.
+
+### Generic variants
+
+```ai
+@reading;
+Choice[Left,Right]=First(Left)|Second(Right);
+Reading=Choice[I,S](Amount,Reason);
+Flag=Choice[B,S](Enabled,Disabled);
+value(r:Reading):I=case(r){Amount(n):n,Reason(s):0};
+#value(Amount(42))=42;
+```
+
+Variant templates use the same type-parameter and substitution rules as
+record templates. The template's labels are distinct and local to the
+template. A specialization supplies one fresh constructor name per label,
+in order, including labels without payloads. These names belong to the
+specializing module. They are used for construction, pattern matching and
+typed JSON. `Amount(42)` above is encoded as `{"reading::Amount":42}`.
 
 ## 4. Functions and type checking
 
@@ -115,6 +132,31 @@ binding has one monomorphic type. Context determines missing types in `[]`,
 `total([])` determines the element type; `len([])` alone does not. Inconsistent
 or unresolved types are static errors. Field access requires a known receiver
 type. Matching field names alone cannot identify a record.
+
+### Generic functions
+
+```ai
+@lists;
+first[T](xs:[T]):T?=at(xs,0);
+#first([2,4])=some(2);
+#first(["a","b"])=some("a");
+head[T](xs:[T],other:T):T=case(first(xs)){some(v):v,none:other};
+#head([],false)=false;
+```
+
+Type parameters follow the function name and obey the naming rules above.
+Check the body with each parameter representing a distinct, arbitrary type.
+For example `x==x` is valid for `x:T`, while `x+x` requires a known numeric
+type. At every call, including recursive calls and examples, substitute
+fresh inference variables throughout the signature. Unify them with the
+arguments and expected result. Every variable must be determined.
+Declared effects are exact and independent of the substitutions.
+
+Ports, external entry points, `parse` targets and `json` inputs require
+concrete types. A generic function may call a concrete port. To expose
+`first` to a host, declare a concrete wrapper such as
+`firstNumber(xs:[I]):I?=first(xs);`. Inline examples can target a generic
+function directly because the checker supplies their concrete signatures.
 
 ## 5. Evaluation
 

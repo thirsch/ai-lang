@@ -120,11 +120,26 @@ class JIT(unittest.TestCase):
             "f(x:I?):I!S=ok(x?);", "f():Set[B]=set(true);", "f():I=01;",
             "Box[T,T]{x:T};", "Box[I]{x:I};", "Box[T]{x:T};Bad=Box[I,S];",
             "Box[T]{xs:Set[T]};Bad=Box[B];", "Box[T]{x:T};f(x:Box):I=0;",
+            "id[T](x:T):T=1;", "id[T](x:T):T=x;f():I=id(true);", "$bad[T](x:T):T;",
+            "Choice[T]=A(T)|Z;Bad=Choice[I](One);", "Choice[T]=A(T);Bad=Choice[S];",
+            "id[T](x:T):S=json(x);", "id[T](x:T):T=x+x;", "id[T,T](x:T):T=x;",
         ):
             with self.subTest(invalid=invalid):
                 self.source("bad", invalid)
                 self.cli("build", fail=True)
                 self.assertFalse((self.cache / "current.json").exists())
+
+    def test_generic_call_and_variant_invalidation(self):
+        self.source("types", "Choice[T]=A(T)|Z;id[T](x:T):T=x;#id(7)=7;#id(true)=true;")
+        self.source("app", "N=types::Choice[I](Number,Empty);f():N=types::id(Number(3));#f()=Number(3);")
+        self.assertEqual(self.cli("test"), "3 tests passed\n")
+        self.assertEqual(self.build()["rebuilt"], [])
+        self.source("types", "Choice[T]=A(T)|Z;id[T](x:T):[T]=[x];")
+        self.cli("build", fail=True)
+        self.source("app", "N=types::Choice[I](Number,Empty);f():[N]=types::id([Number(3)]);")
+        self.cli("build", fail=True)
+        self.source("app", "N=types::Choice[I](Number,Empty);f():[N]=types::id(Number(3));#f()=[Number(3)];")
+        self.assertEqual(self.cli("test"), "1 tests passed\n")
 
     def test_parallel_builds(self):
         self.source("a", "foo():I=3;")

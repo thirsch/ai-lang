@@ -15,6 +15,7 @@ from checking import check
 from interpreter import external, run, test
 from language import BUILTINS, Diagnostic, Program, qualified
 import packages
+import registry
 
 @lru_cache(maxsize=1)
 def parser():
@@ -33,7 +34,7 @@ def __getattr__(name):
 
 
 def reference_sites(module, tree):
-    params = set(tree.children[1].children) if tree.data == "template" else set()
+    params = {name for node in tree.find_data("parameters") for name in node.children}
     for ref in tree.iter_subtrees():
         if ref.data in ("path", "upper"):
             if len(ref.children) == 1 and (ref.children[0] in BUILTINS or ref.children[0] in params):
@@ -72,7 +73,7 @@ def syntax_error(source, exc):
 
 
 class Project:
-    def __init__(self, sources):
+    def __init__(self, sources, *, parse_cache=None):
         self.modules = {}
         self.sources = {}
         self.symbols = {}
@@ -87,7 +88,12 @@ class Project:
         for filename, code in pending:
             source = filename, code
             try:
-                module, = parser().parse(code, start="program").children
+                if parse_cache is not None and source in parse_cache:
+                    module = parse_cache[source]
+                else:
+                    module, = parser().parse(code, start="program").children
+                    if parse_cache is not None:
+                        parse_cache[source] = module
             except UnexpectedInput as exc:
                 raise syntax_error(source, exc) from exc
             name, *decls = module.children
@@ -119,7 +125,11 @@ class Project:
                         raise Diagnostic("effects", source, decl.meta, "port with effect list")
                 else:
                     names = [decl.children[0]]
-                    names.extend(v.children[0] for v in decl.find_data("variant"))
+                    if decl.data == "union":
+                        names.extend(v.children[0] for v in decl.find_data("variant"))
+                    if decl.data == "specialization":
+                        for tags in decl.find_data("tags"):
+                            names.extend(tags.children)
                 for ident in names:
                     key = f"{name}::{ident}"
                     if key in self.symbols or ident in BUILTINS:
@@ -154,6 +164,9 @@ class Project:
             kind = str(decl.data)
             if kind == "union" and token != name:
                 token = next(v.children[0] for v in decl.children[1:] if v.children[0] == name)
+                kind = "variant"
+            if kind == "specialization" and token != name:
+                token = next(t for t in head.children[-1].children if t == name)
                 kind = "variant"
             signature = text[head.meta.start_pos:head.meta.end_pos]
             params = [str(n.children[0]) for n in head.children if getattr(n, "data", None) == "field"]
@@ -205,6 +218,62 @@ def init(directory):
     print(f"Next: ai test {directory}  |  ai run {directory}  |  ai build {directory}")
 
 
+def overlays(sources, text):
+    """Apply unsaved edits only to files already found in this project."""
+    data = json.loads(text)
+    if not isinstance(data, dict) or not all(isinstance(value, str) for value in data.values()):
+        raise ValueError("editor input must be a JSON object mapping file paths to source text")
+    pending = {Path(path).resolve(): body for path, body in data.items()}
+    updated = [(path, pending.pop(path.resolve(), body)) for path, body in sources]
+    if pending:
+        raise ValueError(f"{next(iter(pending))}: outside the project source set")
+    return updated
+
+
+class Editor:
+    """Keep one successful snapshot per worker. No cached data is written to disk."""
+
+    def __init__(self):
+        self.parsed = {}
+        self.interfaces = None
+        self.bodies = {}
+        self.sources = {}
+
+    def report(self, root, edits):
+        sources = overlays(packages.sources(root), edits)
+        if not sources:
+            raise ValueError(f"{root}: no .ai files found")
+        parsed = self.parsed.copy()
+        project = Project(sources, parse_cache=parsed)
+        symbols = list(project.index())
+        interfaces = [(s["module"], s["name"], s["kind"], s["signature"]) for s in symbols]
+        # A declaration change can affect inferred fields or calls anywhere.
+        # Reuse typed bodies only when every public signature is unchanged.
+        unchanged = {name for name, source in project.sources.items() if self.sources.get(name) == source}
+        bodies = {key: pair for key, pair in self.bodies.items()
+                  if key.partition("::")[0] in unchanged} if self.interfaces == interfaces else {}
+        reused = len(bodies)
+        check(Program(project), body_cache=bodies)
+        self.bodies, self.interfaces, self.sources = bodies, interfaces, project.sources
+        self.parsed = {source: parsed[source] for source in project.sources.values()}
+        return dict(ok=True, modules=len(project.modules), diagnostics=[], symbols=symbols, reused=reused)
+
+
+def failure(exc):
+    details = exc.details if isinstance(exc, Diagnostic) else dict(kind="input", message=str(exc))
+    return dict(ok=False, diagnostics=[details])
+
+
+def editor_stream(root):
+    worker = Editor()
+    for raw in sys.stdin.buffer:
+        try:
+            report = worker.report(root, raw.decode("utf-8"))
+        except (ValueError, OSError, RecursionError, OverflowError) as exc:
+            report = failure(exc)
+        print(json.dumps(report), flush=True)
+
+
 def main():
     if hasattr(sys, "set_int_max_str_digits"):
         sys.set_int_max_str_digits(0)  # I has no fixed decimal precision.
@@ -214,16 +283,26 @@ def main():
     commands = cli.add_subparsers(dest="command", required=True)
     new = commands.add_parser("init", help="create a project with an executable example")
     new.add_argument("directory", type=Path, nargs="?", default=Path("."))
-    for operation, summary in (("add", "add a relative package path or std: library"),
+    search = commands.add_parser("search", help="search a static package registry")
+    search.add_argument("query", nargs="?", default="")
+    search.add_argument("--registry", default=os.environ.get("AI_REGISTRY"))
+    for operation, summary in (("add", "add a local, std: or name@version dependency"),
                                ("remove", "remove a dependency by name"),
                                ("lock", "refresh reviewed dependency hashes"),
+                               ("fetch", "restore packages from a reviewed lock"),
+                               ("publish", "stage a tested package in a local registry directory"),
                                ("vendor", "export checked sources to a new directory")):
         sub = commands.add_parser(operation, help=summary)
         sub.add_argument("--project", dest="source", type=Path, default=Path("."))
         if operation in ("add", "remove"):
             sub.add_argument("dependency")
-        if operation == "vendor":
+        if operation in ("add", "fetch", "lock"):
+            sub.add_argument("--registry", default=os.environ.get("AI_REGISTRY"))
+        if operation in ("vendor", "publish"):
             sub.add_argument("output", type=Path)
+    vm_build = commands.add_parser("build-vm", help="build an independent native .pyz runner")
+    vm_build.add_argument("-o", "--output", type=Path)
+    vm_build.add_argument("--target", metavar="OS/ARCH")
     runner = commands.add_parser("exec", help="run a compiled .pyz with the bundled VM")
     runner.add_argument("archive", type=Path)
     runner.add_argument("args", nargs="?", default="[]", help="JSON argument array")
@@ -241,14 +320,21 @@ def main():
                          nargs=None if command in ("ctx", "serve") else "?", default=Path("."))
         if command == "check":
             sub.add_argument("--json", action="store_true", help="emit machine-readable diagnostics")
+            mode = sub.add_mutually_exclusive_group()
+            mode.add_argument("--editor", action="store_true", help="read unsaved files as JSON and return diagnostics and symbols")
+            mode.add_argument("--editor-stream", action="store_true", help="check successive editor snapshots, one JSON object per line")
         if command == "ctx":
             sub.add_argument("targets", nargs="+", metavar="module::function")
         if command in ("run", "build"):
             sub.add_argument("function", nargs="?", default="main::main", metavar="module::function")
         if command == "build":
             sub.add_argument("-o", "--output", type=Path, help="output path (default: build/app.pyz)")
-        if command in ("build", "test"):
+            sub.add_argument("--http", action="store_true", help="build a native HTTP server")
+            sub.add_argument("--target", metavar="OS/ARCH", help="native cross-compilation target")
+        if command in ("build", "test", "serve"):
             sub.add_argument("--native", action="store_true", help="compile to machine code using Go")
+        if command == "test":
+            sub.add_argument("--native-vm", action="store_true", help="test bytecode on the native VM")
         if command in ("run", "test"):
             sub.add_argument("--vm", action="store_true", help="execute on the bytecode VM")
             sub.add_argument("--limit", type=int, help="maximum VM instructions per invocation (implies --vm)")
@@ -268,11 +354,26 @@ def main():
             sub.add_argument("--native-int", action="store_true",
                              help="use direct PHP arithmetic; all values must fit signed 64-bit integers")
     args = cli.parse_args()
+    if getattr(args, "editor", False):
+        args.json = True
     try:
         if args.command == "init":
             return init(args.directory)
-        if args.command in ("add", "remove", "lock"):
-            return packages.change(args.source, args.command, getattr(args, "dependency", None))
+        if args.command == "build-vm":
+            from native_build import build_vm
+            windows = args.target.startswith("windows/") if args.target else os.name == "nt"
+            output = args.output or Path("build/ai-vm.exe" if windows else "build/ai-vm")
+            build_vm(output, args.target)
+            print(f"Built {output} (native VM)")
+            return
+        if args.command == "search":
+            for spec in sorted(registry.index(args.registry)):
+                if args.query.lower() in spec:
+                    print(spec)
+            return
+        if args.command in ("add", "remove", "lock", "fetch"):
+            return packages.change(args.source, args.command, getattr(args, "dependency", None),
+                                   getattr(args, "registry", None))
         if args.command == "exec":
             from vm import execute
             result = execute(args.archive, json.loads(args.args), json.loads(args.replay), args.limit)
@@ -280,6 +381,11 @@ def main():
             return
         if getattr(args, "limit", None) is not None and args.limit < 1:
             raise ValueError("instruction limit must be positive")
+        if getattr(args, "editor_stream", False):
+            return editor_stream(args.source)
+        if getattr(args, "editor", False):
+            print(json.dumps(Editor().report(args.source, sys.stdin.buffer.read().decode("utf-8"))))
+            return
         sources = packages.sources(args.source)
         if not sources:
             raise ValueError(f"{args.source}: no .ai files found")
@@ -291,19 +397,29 @@ def main():
             print(json.dumps(list(project.index())))
             return
         program = check(Program(project))
+        if args.command == "publish":
+            data = packages.manifest(args.source)
+            test(program)
+            own = set(packages.files(args.source, package=True))
+            return registry.publish(data, [text for path, text in sources if path in own], args.output)
         if args.command == "vendor":
             return packages.vendor(project, args.output)
         use_vm = getattr(args, "vm", False) or getattr(args, "limit", None) is not None
-        if getattr(args, "native", False):
-            from native_build import build_native, test_native
-            if use_vm:
-                raise ValueError("--native cannot be combined with --vm or --limit")
+        if args.command == "build" and (args.http or args.target) and not args.native:
+            raise ValueError("--http and --target require --native")
+        if getattr(args, "native", False) or getattr(args, "native_vm", False):
+            from native_build import build_native, serve_native, test_native
+            if use_vm or args.native and getattr(args, "native_vm", False):
+                raise ValueError("choose one of --native, --native-vm or --vm (optionally with --limit)")
             if args.command == "test":
-                print(test_native(program))
+                print(test_native(program, vm=args.native_vm))
+            elif args.command == "serve":
+                serve_native(program, args.handler, args.port, args.db)
             else:
                 root = args.source if args.source.is_dir() else args.source.parent
-                output = args.output or root / ("build/app.exe" if os.name == "nt" else "build/app")
-                build_native(program, args.function, output)
+                windows = args.target.startswith("windows/") if args.target else os.name == "nt"
+                output = args.output or root / ("build/app.exe" if windows else "build/app")
+                build_native(program, args.function, output, http=args.http, target=args.target)
                 print(f"Built {output} ({args.function}, native)")
             return
         compiled = None
@@ -345,8 +461,7 @@ def main():
                 print(code, end="")
     except (ValueError, OSError, RecursionError, OverflowError) as exc:
         if getattr(args, "json", False):
-            details = exc.details if isinstance(exc, Diagnostic) else dict(kind="input", message=str(exc))
-            print(json.dumps(dict(ok=False, diagnostics=[details])))
+            print(json.dumps(failure(exc)))
             cli.exit(1)
         cli.exit(1, f"ai: {exc}\n")
 

@@ -1,11 +1,48 @@
 "use strict";
-const {execFile} = require("node:child_process");
-const {promisify} = require("node:util");
+const {spawn} = require("node:child_process");
+const {createInterface} = require("node:readline");
 const path = require("node:path");
 const fs = require("node:fs");
 const symbols = require("./symbols");
-const exec = promisify(execFile);
 const language = "ai-lang";
+
+function worker(exe, cwd, log) {
+  const child = spawn(exe, ["check", ".", "--editor-stream"], {cwd});
+  const pending = [];
+  const output = createInterface({input:child.stdout});
+  let stopped = false;
+  function stop(error = new Error("compiler stopped")) {
+    if (stopped) return;
+    stopped = true;
+    for (const request of pending.splice(0)) {
+      clearTimeout(request.timer);
+      request.reject(error);
+    }
+    output.close();
+    child.kill();
+  }
+  child.on("error", stop);
+  child.stdin.on("error", stop);
+  child.stderr.on("data", data => log.appendLine(data.toString()));
+  child.on("close", () => stop());
+  output.on("line", line => {
+    if (!pending.length) return;
+    const request = pending.shift();
+    clearTimeout(request.timer);
+    try { request.resolve(JSON.parse(line)); }
+    catch (error) { request.reject(error); stop(error); }
+  });
+  return {
+    exe, stop, get stopped() { return stopped; },
+    check(edits) {
+      return new Promise((resolve,reject) => {
+        const timer = setTimeout(() => stop(new Error("compiler timeout")), 10000);
+        pending.push({resolve,reject,timer});
+        child.stdin.write(JSON.stringify(edits) + "\n");
+      });
+    }
+  };
+}
 
 function root(document, workspace) {
   let dir = path.dirname(document.uri.fsPath);
@@ -29,28 +66,39 @@ function activate(context, vscode = require("vscode")) {
     const range = doc.getWordRangeAtPosition(pos, /(?:[a-z]\w*::)?[a-zA-Z]\w*/);
     return range && symbols.find(...info(doc), doc.getText(range));
   };
-  async function refresh(doc) {
+  async function refresh(doc, deferred = false) {
     if (doc.languageId !== language || doc.uri.scheme !== "file" || !vscode.workspace.isTrusted) return;
     const cwd = projectRoot(doc);
     if (!state.has(cwd)) {
       const diagnostics = vscode.languages.createDiagnosticCollection();
       state.set(cwd, {diagnostics, index: [], revision: 0});
-      context.subscriptions.push(diagnostics);
+      context.subscriptions.push(diagnostics, {dispose() {
+        const project = state.get(cwd);
+        clearTimeout(project.timer);
+        project.worker?.stop();
+      }});
     }
     const project = state.get(cwd);
     const revision = ++project.revision;
-    const exe = vscode.workspace.getConfiguration(language).get("executable", "ai");
-    const run = async args => {
-      try {
-        const result = await exec(exe, args, {cwd, timeout: 10000, maxBuffer: 8*1024*1024});
-        return JSON.parse(result.stdout);
-      } catch (e) {
-        if (args[0] === "check" && e.code === 1 && e.stdout) return JSON.parse(e.stdout);
-        throw e;
+    clearTimeout(project.timer);
+    if (deferred) {
+      project.timer = setTimeout(() => refresh(doc), 300);
+      return;
+    }
+    const edits = {};
+    for (const other of vscode.workspace.textDocuments) {
+      if (other.isDirty && other.languageId === language && other.uri.scheme === "file" &&
+          projectRoot(other) === cwd && fs.existsSync(other.uri.fsPath)) {
+        edits[other.uri.fsPath] = other.getText();
       }
-    };
+    }
+    const exe = vscode.workspace.getConfiguration(language).get("executable", "ai");
     try {
-      const report = await run(["check", ".", "--json"]);
+      if (project.worker?.exe !== exe || project.worker.stopped) {
+        project.worker?.stop();
+        project.worker = worker(exe,cwd,log);
+      }
+      const report = await project.worker.check(edits);
       if (project.revision !== revision) return;
       project.diagnostics.clear();
       for (const d of report.diagnostics) {
@@ -66,10 +114,7 @@ function activate(context, vscode = require("vscode")) {
         item.code = d.kind;
         project.diagnostics.set(uri,[item]);
       }
-      if (report.ok) {
-        const index = await run(["symbols", "."]);
-        if (project.revision === revision) project.index = index;
-      }
+      if (report.ok) project.index = report.symbols;
     } catch (e) {log.appendLine(`${cwd}: ${e.message}`);}
   }
   context.subscriptions.push(
@@ -105,9 +150,11 @@ function activate(context, vscode = require("vscode")) {
       }
     }),
     vscode.workspace.onDidOpenTextDocument(refresh),
+    vscode.workspace.onDidChangeTextDocument(event => refresh(event.document,true)),
+    vscode.workspace.onDidCloseTextDocument(doc => refresh(doc,true)),
     vscode.workspace.onDidSaveTextDocument(refresh)
   );
-  vscode.workspace.textDocuments.forEach(refresh);
+  vscode.workspace.textDocuments.forEach(doc => refresh(doc,true));
 }
 
 module.exports = {activate};

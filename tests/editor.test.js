@@ -23,6 +23,15 @@ test("symbols from the compiler provide snippets and definitions", () => {
   assert.equal(symbols.offset("a🌐x",3),3);
 });
 
+test("generic functions and specialized variants use compiler names", () => {
+  const items = JSON.parse(execFileSync(process.env.PYTHON || "python3", ["ai.py", "symbols", "samples/generics"]));
+  const head = symbols.completions(items,"collections","").find(item => item.name === "head");
+  assert.equal(head.insert, "head(${1:xs},${2:other})");
+  assert.equal(head.symbol.signature, "head[T](xs:[T],other:T):T");
+  assert.equal(symbols.find(items,"collections","Amount").kind, "variant");
+  assert.equal(symbols.find(items,"collections","First"), undefined);
+});
+
 test("open and save: diagnostics, completion and last valid index", async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ai-editor-"));
   t.after(() => fs.rmSync(dir, {recursive:true, force:true}));
@@ -41,6 +50,8 @@ test("open and save: diagnostics, completion and last valid index", async t => {
       getConfiguration:() => ({get:() => path.resolve("ai")}),
       openTextDocument:async () => doc,
       onDidOpenTextDocument:f => { providers.open = f; },
+      onDidChangeTextDocument:f => { providers.change = f; },
+      onDidCloseTextDocument:() => {},
       onDidSaveTextDocument:f => { providers.save = f; }
     },
     window:{createOutputChannel:() => ({appendLine:msg => assert.fail(msg)})},
@@ -58,17 +69,24 @@ test("open and save: diagnostics, completion and last valid index", async t => {
     CompletionItem:class {constructor(label) {this.label = label;}},
     CompletionItemKind:{Function:1}, SnippetString:class {}
   };
-  activate({subscriptions:[]}, api);
+  const subscriptions = [];
+  t.after(() => subscriptions.forEach(s => s?.dispose?.()));
+  activate({subscriptions}, api);
   fs.writeFileSync(file, "@main;value():I=3;");
   await providers.open(doc);
   const labels = () => providers.complete(doc,{character:0}).map(c => c.label);
   assert.deepEqual(labels(),["value"]);
   const invalid = '@main;value():S="🌐"++missing();';
-  fs.writeFileSync(file, invalid);
-  await providers.save(doc);
+  doc.isDirty = true;
+  doc.getText = () => invalid;
+  api.workspace.textDocuments = [doc];
+  await providers.open(doc);
+  assert.equal(fs.readFileSync(file,"utf8"),"@main;value():I=3;");
   assert.equal(errors.length,1);
   assert.equal(errors[0].range.character,invalid.indexOf("missing"));
   assert.deepEqual(labels(),["value"]);
+  doc.isDirty = false;
+  doc.getText = () => fs.readFileSync(file,"utf8");
   fs.writeFileSync(file, "@main;renamed():I=4;");
   await providers.save(doc);
   assert.deepEqual(errors,[]);

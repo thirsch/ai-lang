@@ -60,8 +60,11 @@ def decode(p, t, value):
     raise ValueError(f"invalid value for {t}: {value!r}")
 
 
-def arguments(p, name, args):
-    types = p.functions[name].params.values()
+def arguments(p, name, args, types=None):
+    if types is None:
+        if p.functions[name].generics:
+            raise ValueError(f"{name}: use a concrete entry point for a generic function")
+        types = p.functions[name].params.values()
     if not isinstance(args, list) or len(args) != len(types):
         raise ValueError(f"{name}: expected an array of {len(types)} arguments")
     return [decode(p, t, v) for t, v in zip(types, args)]
@@ -248,7 +251,7 @@ class Interpreter:
         raise AssertionError(op)
 
 
-def run(program, name, args, steps=None, ports=None, *, limit=None):
+def run(program, name, args, steps=None, ports=None, *, limit=None, _test_types=None):
     if name not in program.functions or not program.functions[name].body:
         raise ValueError(f"unknown function {name}")
     replay = Replay(program, [] if steps is None else steps)
@@ -266,25 +269,28 @@ def run(program, name, args, steps=None, ports=None, *, limit=None):
     if limit is not None and limit < 1:
         raise ValueError("instruction limit must be positive")
     options = {} if limit is None else {"limit": limit}
-    result = engine(program, host, **options).call(name, arguments(program, name, args))
+    result = engine(program, host, **options).call(name, arguments(program, name, args, _test_types))
     replay.finish()
     return result
 
 
-def cases(program):
+def cases(program, *, typed=False):
     # The checker restricts these trees to data constructors, never calls.
     literals = Interpreter(program, None)
     for samples in program.tests:
         rows = [[call.data, [literals.eval(x, {}) for x in call.args], literals.eval(value, {})]
                 for call, value in samples]
-        yield (*rows[0], rows[1:], samples[0][0].line)
+        call = samples[0][0]
+        row = (*rows[0], rows[1:], call.line)
+        yield (*row, [[arg.inferred for arg in call.args], call.inferred]) if typed else row
 
 
 def test(program, *, compiled=None, limit=None):
     count = 0
-    for name, args, expected, steps, line in cases(program):
+    for name, args, expected, steps, line, signature in cases(program, typed=True):
         try:
-            actual = run(compiled if compiled is not None else program, name, args, steps, limit=limit)
+            actual = run(compiled if compiled is not None else program, name, args, steps,
+                         limit=limit, _test_types=signature[0] if program.functions[name].generics else None)
             if actual != expected:
                 raise ValueError(f"expected {expected!r}, got {actual!r}")
         except ValueError as exc:

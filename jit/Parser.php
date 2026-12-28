@@ -154,6 +154,21 @@ RX;
         return $fields;
     }
 
+    private function typeParameters(): array
+    {
+        $params = [];
+        do {
+            $param = $this->name(true);
+            $qualified = $this->module.'::'.$param;
+            if (in_array($param, self::BUILTINS, true) || in_array($qualified, $params, true)) {
+                $this->error("invalid type parameter $param");
+            }
+            $params[] = $qualified;
+        } while ($this->take(','));
+        $this->need(']');
+        return $params;
+    }
+
     public function parse(): array
     {
         $this->need('@');
@@ -174,21 +189,27 @@ RX;
             } elseif (preg_match('/^[A-Z]/', $this->peek())) {
                 $key = $this->define(true);
                 if ($this->take('[')) {
-                    $params = [];
-                    do {
-                        $param = $this->name(true);
-                        $qualified = $this->module.'::'.$param;
-                        if (in_array($param, self::BUILTINS, true) || in_array($qualified, $params, true)) {
-                            $this->error("invalid type parameter $param");
-                        }
-                        $params[] = $qualified;
-                    } while ($this->take(','));
-                    $this->need(']');
-                    $this->need('{');
-                    $this->parameters = $params;
-                    $templates[$key] = [$params, $this->fields(true)];
+                    $params = $this->parameters = $this->typeParameters();
+                    if ($this->take('{')) {
+                        $templates[$key] = [$params, $this->fields(true), false];
+                        $this->need('}');
+                    } else {
+                        $this->need('=');
+                        $variants = [];
+                        do {
+                            $tag = $this->name(true);
+                            if (array_key_exists($tag, $variants) || in_array($tag, self::BUILTINS, true)) {
+                                $this->error("invalid variant $tag");
+                            }
+                            $variants[$tag] = null;
+                            if ($this->take('(')) {
+                                $variants[$tag] = $this->type();
+                                $this->need(')');
+                            }
+                        } while ($this->take('|'));
+                        $templates[$key] = [$params, $variants, true];
+                    }
                     $this->parameters = [];
-                    $this->need('}');
                 } elseif ($this->take('{')) {
                     $records[$key] = $this->fields(true);
                     $this->need('}');
@@ -200,7 +221,12 @@ RX;
                         $args = [];
                         do { $args[] = $this->type(); } while ($this->take(','));
                         $this->need(']');
-                        $instances[$key] = [$base, $args];
+                        $tags = [];
+                        if ($this->take('(')) {
+                            do { $tags[] = $this->define(true); } while ($this->take(','));
+                            $this->need(')');
+                        }
+                        $instances[$key] = [$base, $args, $tags];
                     } else {
                         do {
                             $tag = $this->define(true);
@@ -216,6 +242,7 @@ RX;
             } else {
                 $port = $this->take('$');
                 $key = $this->define(false);
+                $generics = $this->parameters = !$port && $this->take('[') ? $this->typeParameters() : [];
                 $this->need('(');
                 $params = $this->peek() === ')' ? [] : $this->fields(true);
                 $this->need(')');
@@ -227,15 +254,16 @@ RX;
                     sort($effects, SORT_STRING);
                     if (array_unique($effects) !== $effects) $this->error('duplicate effect');
                 }
-                $functions[$key] = compact('port','params','result','effects');
+                $functions[$key] = compact('port','params','result','effects','generics');
                 if (!$port) {
                     $this->need('=');
                     $bodies[$key] = $this->expr();
                 }
+                $this->parameters = [];
             }
             $this->need(';');
         }
-        foreach ($templates as [$params]) {
+        foreach (array_merge(array_column($templates, 0), array_column($functions, 'generics')) as $params) {
             foreach ($params as $param) {
                 if (isset($this->defined[explode('::', $param)[1]])) $this->error("invalid type parameter $param");
             }

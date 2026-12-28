@@ -1,4 +1,4 @@
-"""Monomorphic type inference and whole-project effect checking."""
+"""Parametric function checking, local inference and whole-project effect checking."""
 
 from decimal_value import Fixed
 from language import substitute
@@ -36,23 +36,23 @@ def show(t):
     return t[0].join(map(show, t[1:])) + ("?" if t[0] == "?" else "")
 
 
-def valid(program, t, owner):
+def valid(program, t, owner, generics=()):
     if isinstance(t, tuple):
         if t[0] == "set" and t[1] not in ORDERED:
             raise program.diagnostic("type", owner, f"invalid set element type {show(t[1])}")
         for child in t[1:]:
-            valid(program, child, owner)
-    elif t is not None and t not in ("I", "D", "S", "B") and t not in program.records and t not in program.unions:
+            valid(program, child, owner, generics)
+    elif t is not None and t not in generics and t not in ("I", "D", "S", "B") and t not in program.records and t not in program.unions:
         raise program.diagnostic("type", owner, f"expected type, got {t}")
 
 
-def check(program):
+def check(program, *, body_cache=None):
     for name, (params, members) in program.templates.items():
         # Check unused templates too. Set element constraints are rechecked
         # with the concrete arguments at every specialization.
         for t in members.values():
             valid(program, substitute(t, dict.fromkeys(params, "I")), name)
-    for name, (_, args) in program.specializations.items():
+    for name, (_, args, _) in program.specializations.items():
         for t in args:
             valid(program, t, name)
     for name, members in (program.records | program.unions).items():
@@ -62,14 +62,19 @@ def check(program):
     calls = {}
     for name, fn in program.functions.items():
         for t in [*fn.params.values(), fn.result]:
-            valid(program, t, name)
+            valid(program, t, name, fn.generics)
         if fn.effects - ports:
             raise program.diagnostic("effects", name, f"expected ports, got {sorted(fn.effects - ports)}")
         if fn.body is not None:
+            if body_cache is not None and name in body_cache:
+                fn.body, calls[name] = body_cache[name]
+                continue
             checker = Checker(program, name)
             checker.expect(fn.body, fn.params, fn.result)
             checker.finish()
             calls[name] = checker.calls
+            if body_cache is not None:
+                body_cache[name] = fn.body, checker.calls
 
     # Compute the least fixed point, independent of declared effects, even in cycles.
     effects = {k: targets & ports for k, targets in calls.items()}
@@ -108,6 +113,7 @@ class Checker:
         self.expressions = []
         self.fields = []
         self.constraints = []
+        self.serialized = []
         self.calls = set()
 
     def fail(self, e, message):
@@ -162,6 +168,8 @@ class Checker:
                 self.fail(e, "undetermined type")
         for expr, t in self.expressions:
             expr.inferred = resolved(t)
+        for arg in self.serialized:
+            valid(self.p, arg.inferred, self.name)
 
     def closed(self, e):
         if e.op == "unary" and e.data == "-" and e.args[0].op == "literal" and type(e.args[0].data) in (int, Fixed):
@@ -252,13 +260,19 @@ class Checker:
             if d in self.p.functions:
                 self.calls.add(d)
                 fn = self.p.functions[d]
+                if fn.generics:
+                    bindings = {name: self.fresh(e) for name in fn.generics}
+                    self.arguments(e, env, [substitute(t, bindings) for t in fn.params.values()])
+                    return substitute(fn.result, bindings)
                 self.arguments(e, env, fn.params.values())
                 return fn.result
             if d in ("len", "slice", "str", "json", "div"):
                 t = self.fresh(e)
                 params = {"slice": [t, "I", "I"], "div": [t, t]}.get(d, [t])
                 self.arguments(e, env, params)
-                if d != "json":
+                if d == "json":
+                    self.serialized.append(a[0])
+                else:
                     kinds = {"len": ("S", "list", "dict", "set"), "slice": ("S", "list")}
                     self.constraints.append((e, t, kinds.get(d, NUMERIC)))
                 return {"len": "I", "slice": t, "str": "S", "json": "S", "div": ("?", t)}[d]

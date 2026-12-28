@@ -97,11 +97,14 @@ class Emitter:
         return f"\\AiLang\\{name}({', '.join(args)})"
 
     def type_name(self, t):
+        if t in self.generics:
+            return "mixed"
         return {"S": "string", "D": "string", "B": "bool",
                 "I": "int" if self.native else "int|string"}.get(t, "array")
 
     def function(self, key):
         fn = self.program.functions[key]
+        self.generics = fn.generics
         namespace, name = self.names[key].rsplit("\\", 1)
         if namespace != self.namespace:
             self.line(f"\nnamespace {namespace};")
@@ -421,10 +424,10 @@ def transpile(program, *, cli=False, native_int=False, http=None):
         return code + "\n\n" + router.removeprefix("<?php\n").replace("HANDLER($request)", call)
     if not cli:
         return code + "\n"
-    signatures = {k: [list(f.params.values()), f.result] for k, f in program.functions.items()}
+    signatures = {k: [list(f.params.values()), f.result] for k, f in program.functions.items() if not f.generics}
     effects = {k: sorted(f.effects) for k, f in program.functions.items() if f.effects}
     constants = {"FUNCTIONS": emitter.names, "SIGNATURES": signatures,
-                 "EFFECTS": effects, "TESTS": list(cases(program))}
+                 "EFFECTS": effects, "TESTS": list(cases(program, typed=True))}
     code += "\n\n" + "\n".join(f"const {name} = {php(value)};" for name, value in constants.items())
     return code + """
 

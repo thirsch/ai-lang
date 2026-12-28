@@ -12,7 +12,10 @@ Write public documentation and error messages in English.
 .venv/bin/python -m tools.downloads
 ```
 
-With Go 1.22+ available, also run `./ai test . --native`. For the VS Code
+With Go 1.22+ available, also run `./ai test . --native` and
+`./ai test . --native-vm`. To include SQLite integration tests use Go
+1.26+ and run `go mod download` in `native/` before running the suite.
+For the VS Code
 extension use Node 24, `PYTHON=.venv/bin/python node --test tests/editor.test.js`
 and `.venv/bin/python -m tools.vsix` with `@vscode/vsce` 4.1.1 on `PATH`.
 The VSIX is written under `dist/`. No marketplace upload is performed.

@@ -23,8 +23,9 @@ def build():
     for path in ("ai.lark", "VERSION", "LICENSE", "stdlib/http.php", "stdlib/server.ai",
                  "stdlib/packages/stats/ai.json", "stdlib/packages/stats/stats.ai",
                  "stdlib/packages/text/ai.json", "stdlib/packages/text/text.ai",
+                 "native/http.go", "native/sqlite.go", "native/vm.go", "native/go.mod", "native/go.sum",
                  "native/runtime.go", "runtime.php", "vm.py", "interpreter.py", "decimal_value.py"):
-        command.extend(["--add-data", f"{ROOT / path}:{Path(path).parent}"])
+        command.extend(["--add-data", f"{ROOT / path}{os.pathsep}{Path(path).parent}"])
     subprocess.run([*command, str(ROOT / "ai.py")], check=True, cwd=ROOT)
     binary = out / ("ai.exe" if os.name == "nt" else "ai")
     with tempfile.TemporaryDirectory() as temp:

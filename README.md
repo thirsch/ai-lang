@@ -7,7 +7,7 @@ examples. Ask the tools for more context when you need it.
 [Try it in your browser](https://ai-lang.thirsch.de/) · [Downloads](https://github.com/thirsch/ai-lang/releases/tag/v0.3.0) · [Language reference](SPEC.md) · [Deutsch](README.de.md)
 
 **Development version: 0.4.0-dev.** This checkout adds native compilation,
-a bytecode VM, generic records, offline packages and a VS Code extension.
+two bytecode VMs, generic functions and types, package registries and a VS Code extension.
 The published 0.3.0 archives predate these tools.
 
 ```ai
@@ -66,7 +66,7 @@ in editor or agent integrations.
 
 ### Build a native program
 
-Install Go 1.22+ on the build machine. Run:
+Use Go 1.22+ on the build machine or the [offline SDK](docs/sdk.md). Run:
 
 ```sh
 ./ai test samples/generics --native
@@ -79,6 +79,20 @@ Expect `["Lin","Ada"]`. The [example](samples/generics/pairs.ai) defines
 includes the runtime and runs without Python, PHP or a Go installation.
 See the [native compiler guide](docs/compiler.md#native-executables).
 
+### Run a server or bytecode without Python
+
+```sh
+./ai build-vm
+./build/ai-vm ../greeting/build/app.pyz
+./ai build demo table::handle --native --http -o build/table
+./build/table --db build/table.sqlite --port 8080
+```
+
+Visit `http://127.0.0.1:8080/table`. The SQLite build uses Go 1.26+
+and pinned modules on first build, or the SDK's vendored sources.
+Stop the server with Ctrl+C. See [native hosting](docs/compiler.md#native-http-and-sqlite)
+for cross-compilation and database compatibility.
+
 ### Add a library or connect an editor
 
 ```sh
@@ -86,9 +100,11 @@ See the [native compiler guide](docs/compiler.md#native-executables).
 ./ai run ../greeting stats::median '[[7,1,2,6]]'
 ```
 
-Expect `{"some":"4.0"}`. See [offline packages](docs/packages.md) for
-local dependencies, lock files and PHP export. The [VS Code extension](editors/vscode/)
-provides completions, hover signatures, definitions and compiler diagnostics.
+Expect `{"some":"4.0"}`. See [packages](docs/packages.md) for versioned
+registry dependencies, lock files and PHP export. The [VS Code extension](editors/vscode/)
+provides completions, hover signatures, definitions and diagnostics while typing.
+Try [generic functions and variants](samples/generics/collections.ai) with
+`./ai test samples/generics --native-vm`.
 
 ## Published downloads (0.3.0)
 
@@ -150,8 +166,9 @@ The [card table](demo/table.ai) is a separate local SQLite example.
 
 The language is defined by the [grammar](ai.lark) and [specification](SPEC.md).
 The **0.4.0 development tools** implement the **0.3 language draft**.
-The VM runs in Python. Native binaries use a separate runtime written in Go.
-See [implementation ideas](docs/roadmap.md) and [release notes](CHANGELOG.md).
+The Python VM and [native VM](native/vm.go) read the same bytecode.
+The native VM shares its runtime with ahead-of-time compiled programs.
+See [development status](docs/roadmap.md) and [release notes](CHANGELOG.md).
 
 ## Work with the project
 

@@ -40,6 +40,7 @@ def image(data):
             code.append((op, arg, line))
         functions[key] = SimpleNamespace(
             params=fields(fn["params"]), result=type_tuple(fn["result"]),
+            generics=fn.get("generics", []),
             effects=set(fn["effects"]), body=code or None, slots=fn["slots"])
     return SimpleNamespace(
         functions=functions, engine=Machine,

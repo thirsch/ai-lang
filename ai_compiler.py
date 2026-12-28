@@ -160,6 +160,8 @@ def compile_program(program, entry=None):
     """Build the reachable call graph, or all functions for a VM test run."""
     if entry is not None and (entry not in program.functions or not program.functions[entry].body):
         raise ValueError(f"unknown function {entry}")
+    if entry and program.functions[entry].generics:
+        raise ValueError(f"{entry}: use a concrete entry point for a generic function")
     functions = {}
     pending = [entry] if entry is not None else sorted(program.functions)
     while pending:
@@ -173,7 +175,7 @@ def compile_program(program, entry=None):
             compiler.emit("return", None, fn.line)
             pending.extend(sorted(compiler.dependencies))
         functions[key] = dict(params=fn.params, result=fn.result, effects=sorted(fn.effects),
-                              slots=compiler.slots, code=compiler.code)
+                              slots=compiler.slots, code=compiler.code, generics=fn.generics)
     return dict(format=FORMAT, entry=entry, functions=functions,
                 records=program.records, unions=program.unions)
 

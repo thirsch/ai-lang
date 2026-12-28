@@ -16,7 +16,7 @@ MAX_BODY = 1_048_576
 
 def handler_effects(program, name):
     fn = program.functions.get(name)
-    if (not fn or not fn.body or list(fn.params.values()) != ["server::Request"]
+    if (not fn or not fn.body or fn.generics or list(fn.params.values()) != ["server::Request"]
             or fn.result not in {"server::Response", "server::WebResponse"}):
         raise ValueError(f"{name}: expected server::Request and server::Response or server::WebResponse")
     if fn.effects - PORTS:

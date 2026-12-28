@@ -1,6 +1,7 @@
 ai-lang/0.3 draft. @mod; one module/file. All public, refs local or mod::name.
 R{x:I,s:S}; record R{x:1,s:"a"}. E=A|C(I); tags A,C(2).
 Box[T]{value:T}; IntBox=Box[I]; use IntBox{value:3}. Each named specialization is a distinct record.
+Choice[A,Z]=Left(A)|Right(Z); Answer=Choice[I,S](Count,Reason); use Count(3). first[T](xs:[T]):T?=at(xs,0); types inferred per call.
 I bigint S text B bool [T] list T? some(x)/none() T!E ok(x)/err(e).
 f(x:T):U=expr; $p(x:T):U; host port. f(x:T):U~p,q=expr; exact transitive ports. No ~ pure. f(x:T):U; context only, body omitted.
 Immutable, no shadowing. Left to right. {x=expr;cond=>value;fallback} first true ends block. Postfix ? unwraps or returns err/none from function, even inside fold. case(v){A:0,C(n):n} exhaustive, none arm bare.

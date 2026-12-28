@@ -1,4 +1,4 @@
-# Offline packages
+# Packages and registries
 
 `ai init` creates `main.ai` and `ai.json`. A package has a name, a three-part
 version and a map of dependencies. Use the project directory as the source
@@ -15,8 +15,45 @@ argument so the CLI can find the manifest. For example, from a checkout:
 
 The outputs are `{"some":"4.0"}` and `"ababab"`. Browse the tested
 [statistics](../stdlib/packages/stats/stats.ai) and [text](../stdlib/packages/text/text.ai)
-modules. Their sources ship with the development CLI. No registry or install
-scripts are involved.
+modules. Their sources ship with the development CLI.
+
+## Static registry
+
+Try a complete registry round trip in a checkout:
+
+```sh
+./ai publish dist/registry --project stdlib/packages/stats
+./ai publish dist/registry --project stdlib/packages/text
+./ai search --registry dist/registry
+./ai init ../consumer
+./ai add stats@0.1.0 --registry dist/registry --project ../consumer
+./ai run ../consumer stats::sum '[[12,30]]'
+./ai fetch --registry dist/registry --project ../consumer
+```
+
+`publish` checks the project and runs its examples. It stages the package's
+own `.ai` files and manifest in a local directory. Review every source file
+before sharing it. Publish one package at a time. Versions are immutable:
+use a new three-part version for changed contents. Package names use a
+lowercase ASCII letter followed by up to 62 lowercase letters, digits,
+hyphens or underscores. Registry dependencies must be exact `pkg:1.2.3`
+versions or `std:` libraries; filesystem dependencies are rejected.
+
+Serve this directory unchanged on a trusted static HTTPS host. Set
+`AI_REGISTRY` or pass `--registry` to `search`, `add`, `lock` or `fetch`.
+Local directories and loopback HTTP are supported for testing. There is
+no default remote server. The protocol reads `index.json` (a map of
+`name@version` to SHA-256) and `<sha256>.json` (manifest and source texts).
+Redirects, user credentials in URLs and packages over 8 MiB are rejected.
+No install scripts are executed. Registry operators control the initial
+mapping, so review new pins and source code before trusting them.
+
+Commit `ai.json` and `ai.lock`. Ignore `.ai-cache/`. `fetch` restores a
+reviewed lock on another machine directly by hash, without consulting the
+index. Checks, tests, builds and editor operations use local snapshots.
+Corrupt cache entries fail verification. Remove the affected cache directory
+and fetch from a trusted source again. Use `add name@new.version.number` to
+change a direct version. Only one version of each name can be active.
 
 ## Local libraries
 
@@ -37,7 +74,7 @@ Replace the library's starter `@main` module with a unique name such as
 must resolve to one directory. The CLI rejects dependency cycles, conflicting
 paths and manifest/name mismatches. It follows transitive dependencies once.
 Nested directories containing their own manifest are separate packages.
-Package discovery excludes `.git`, `.venv`, `node_modules`, `build` and `dist`.
+Package discovery excludes `.git`, `.venv`, `node_modules`, `.ai-cache`, `build` and `dist`.
 Passing a single source file bypasses project dependency resolution.
 
 ## Locking and export

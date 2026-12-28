@@ -10,7 +10,7 @@ encoding `o200k_base`, on 2026-12-28. Reproduce in the project environment:
 
 | Input | Tokens |
 |---|---:|
-| `CORE.txt` (shared primer) | 577 |
+| `CORE.txt` (shared primer) | 622 |
 | All three source files concatenated | 481 |
 | All functions in compact context format | 472 |
 | `store::quote` and required declarations | 129 |
@@ -18,8 +18,8 @@ encoding `o200k_base`, on 2026-12-28. Reproduce in the project environment:
 | Single-function contexts, median | 112.5 |
 
 For this edit, `ctx` saves 343 of 472 tokens (73%) over the full compact view.
-Including the primer in each request changes the comparison to 706 versus
-1,049 tokens (33% saved). These are input lengths on a small example.
+Including the primer in each request changes the comparison to 751 versus
+1,094 tokens (31% saved). These are input lengths on a small example.
 The measurement does not establish accuracy, model cost or development speed.
 
 ## Execution time
@@ -45,25 +45,29 @@ vary with hardware, system load and Python version.
 
 ## Native programs compared with Python and PHP
 
-Run `.venv/bin/python -m tools.compare` with Go installed. PHP is optional.
+Run `.venv/bin/python -m tools.compare --vm` with Go installed. PHP is optional.
 The script compiles one executable per workload, checks each output against
 the interpreter, discards one initial run per implementation, rotates the
 execution order and reports the median of seven fresh processes. Timings
 include process startup, JSON input and output. Compilation is excluded.
 
-One local run (Linux x86-64, 2026-12-28), in milliseconds:
+One local run (Linux x86-64, 2026-12-28), in **milliseconds / peak RSS in MiB**.
+The native executable and native VM used Go 1.27.5; both Python columns
+used CPython 3.14.4. The PHP CLI was 8.5.4.
 
-| Workload | ai-lang via Go 1.27.5 | Python 3.14.4 | PHP 8.5.4 |
-|---|---:|---:|---:|
-| `total(100000)` | 6.109 | 24.474 | 20.766 |
-| `pipeline(100000)` | 13.385 | 28.788 | 31.417 |
-| `calls(100000)` | 5.385 | 28.763 | 20.417 |
-| `fib(25)` | 10.374 | 37.424 | 22.179 |
+| Workload | Native | Native VM | Python VM | Python | PHP |
+|---|---:|---:|---:|---:|---:|
+| `total(100000)` | 17.988 / 3.41 | 38.326 / 5.26 | 232.225 / 16.65 | 49.783 / 11.02 | 56.784 / 17.18 |
+| `pipeline(100000)` | 16.972 / 3.41 | 226.305 / 13.39 | 110.090 / 20.90 | 51.511 / 15.27 | 86.259 / 23.10 |
+| `calls(100000)` | 5.459 / 3.41 | 36.672 / 6.14 | 176.823 / 16.63 | 32.291 / 11.00 | 23.403 / 17.14 |
+| `fib(25)` | 56.483 / 3.41 | 448.854 / 9.47 | 692.398 / 16.65 | 60.916 / 11.07 | 97.535 / 17.10 |
 
 The [Python](../benchmarks/reference.py) and [PHP](../benchmarks/reference.php)
 implementations use equivalent small-integer inputs and language-specific
 loops and collection operations. Process startup is a substantial fraction
-of each measurement.
+of each measurement. The native VM used less memory than the Python VM
+in these runs. The Python VM was faster on the list pipeline. Process
+timings varied substantially under load on this shared host.
 
 ### Throughput and memory
 
@@ -77,13 +81,22 @@ as the median of three additional processes per implementation.
 
 | Workload | ai-lang native | Python | PHP |
 |---|---:|---:|---:|
-| `total(100000)` | 4608.8 / 3.41 | 626.6 / 11.00 | 1001.1 / 17.12 |
-| `pipeline(100000)` | 213.2 / 17.14 | 238.1 / 15.66 | 180.9 / 23.10 |
-| `calls(100000)` | 4358.1 / 3.54 | 186.8 / 11.05 | 451.6 / 17.10 |
-| `fib(25)` | 281.6 / 3.54 | 134.4 / 10.97 | 234.7 / 17.25 |
+| `total(100000)` | 1089.6 / 3.41 | 376.1 / 11.12 | 370.6 / 17.18 |
+| `pipeline(100000)` | 165.0 / 3.23 | 100.4 / 15.61 | 114.6 / 23.15 |
+| `calls(100000)` | 1531.7 / 3.41 | 102.9 / 11.02 | 300.6 / 17.12 |
+| `fib(25)` | 172.3 / 3.54 | 93.5 / 10.99 | 157.2 / 17.15 |
 
 The native compiler streams the ranges and can inline `increment` inside
-the integer reduction. `pipeline` still allocates intermediate lists.
-In this sample Python processed more pipelines per second and used less
-peak memory than native ai-lang. Run both comparisons on your own hardware;
+the integer reduction. It also fuses compatible `map`, `keep` and `fold`
+operations. Run the comparisons on your own hardware;
 these four microbenchmarks do not predict application performance.
+
+### Heap allocations
+
+`.venv/bin/python -m tools.compare --allocations` runs a Go benchmark
+on the compiled `pipeline(100000)` function, checking each result. It
+excludes process startup, decoding and encoding. The median of three
+local runs before loop fusion was 149,874 heap allocations and 4,410,308
+bytes per call. After fusion it was one allocation and eight bytes.
+This input stays within the checked integer path. Calls that overflow or
+perform effects may allocate intermediate lists.

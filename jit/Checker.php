@@ -38,15 +38,22 @@ final class Symbols
                 $this->names[$key] = $name;
             }
         }
-        foreach ($instances as $key => [$base, $args]) {
-            if (!isset($templates[$base])) throw new RuntimeException("$key: expected a generic record");
-            [$params, $fields] = $templates[$base];
+        foreach ($instances as $key => [$base, $args, $tags]) {
+            if (!isset($templates[$base])) throw new RuntimeException("$key: expected a type template");
+            [$params, $fields, $union] = $templates[$base];
             if (count($params) !== count($args)) throw new RuntimeException("$key: wrong number of type arguments");
             $bindings = array_combine($params, $args);
-            foreach ($fields as $field => $type) $this->records[$key][$field] = self::replace($type, $bindings);
+            if (count($tags) !== ($union ? count($fields) : 0)) throw new RuntimeException("$key: invalid variants");
+            $members = array_map(fn($type) => self::replace($type, $bindings), $fields);
+            if ($union) {
+                $this->unions[$key] = array_combine($tags, $members);
+                foreach ($tags as $tag) $this->tags[$tag] = $key;
+            } else {
+                $this->records[$key] = $members;
+            }
         }
         foreach ($templates as $key => [$params, $fields]) {
-            foreach ($fields as $t) $this->validate(self::replace($t, array_fill_keys($params, 'I')), $key);
+            foreach ($fields as $t) if ($t !== null) $this->validate(self::replace($t, array_fill_keys($params, 'I')), $key);
         }
         foreach ($instances as $key => [, $args]) {
             foreach ($args as $type) $this->validate($type, $key);
@@ -55,28 +62,30 @@ final class Symbols
             foreach ($fields as $type) if ($type !== null) $this->validate($type, $key);
         }
         foreach ($this->functions as $key => $fn) {
-            foreach ($fn['params'] as $type) $this->validate($type, $key);
-            $this->validate($fn['result'], $key);
+            foreach ($fn['params'] as $type) $this->validate($type, $key, $fn['generics']);
+            $this->validate($fn['result'], $key, $fn['generics']);
             foreach ($fn['effects'] as $port) {
                 if (empty($this->functions[$port]['port'])) throw new RuntimeException("$key: unknown port $port");
             }
         }
     }
 
-    private static function replace($type, array $bindings)
+    public static function replace($type, array $bindings)
     {
+        if ($type === null) return null;
         if (!is_array($type)) return $bindings[$type] ?? $type;
         return array_map(fn($child) => self::replace($child, $bindings), $type);
     }
 
-    public function validate($t, string $owner): void
+    public function validate($t, string $owner, array $generics = []): void
     {
         if (is_array($t)) {
             if ($t[0] === 'set' && !in_array($t[1], Checker::ORDERED, true)) {
                 throw new RuntimeException("$owner: invalid set element type");
             }
-            foreach (array_slice($t, 1) as $child) $this->validate($child, $owner);
-        } elseif (!in_array($t, ['I','S','D','B'], true) && !isset($this->records[$t]) && !isset($this->unions[$t])) {
+            foreach (array_slice($t, 1) as $child) $this->validate($child, $owner, $generics);
+        } elseif (!in_array($t, $generics, true) && !in_array($t, ['I','S','D','B'], true)
+                  && !isset($this->records[$t]) && !isset($this->unions[$t])) {
             throw new RuntimeException("$owner: unknown type $t");
         }
     }
@@ -132,7 +141,7 @@ final class Symbols
 final class Checker
 {
     public const ORDERED = ['I','D','S'];
-    private array $holes = [], $constraints = [], $fields = [];
+    private array $holes = [], $constraints = [], $fields = [], $serialized = [];
     public array $calls = [];
 
     public function __construct(private Symbols $symbols, private string $owner, private mixed $result) {}
@@ -207,6 +216,7 @@ final class Checker
             if (count($pending) === count($this->fields)) $this->fail($pending[0][0], 'undetermined receiver type');
         }
         foreach ($this->holes as [$h,$e]) if (self::root($h) instanceof Hole) $this->fail($e, 'undetermined type');
+        foreach ($this->serialized as $arg) $this->symbols->validate(self::resolved($arg->type), $this->owner);
         foreach ($this->constraints as [$e,$t,$allowed]) {
             $t = self::root($t);
             if (!in_array(is_array($t) ? $t[0] : $t, $allowed, true)) {
@@ -261,6 +271,12 @@ final class Checker
         if (isset($this->symbols->functions[$name])) {
             $fn = $this->symbols->functions[$name];
             $this->calls[$name] = true;
+            if ($fn['generics']) {
+                $bindings = [];
+                foreach ($fn['generics'] as $key) $bindings[$key] = $this->fresh($e);
+                $this->arguments($e, $env, Symbols::replace($fn['params'], $bindings));
+                return Symbols::replace($fn['result'], $bindings);
+            }
             $this->arguments($e, $env, $fn['params']);
             return $fn['result'];
         }
@@ -293,6 +309,7 @@ final class Checker
         };
         if (in_array($name, ['range','decimal','mod','join'], true)) $this->unify($e, $t, $name === 'join' ? 'S' : 'I');
         $this->arguments($e, $env, $inputs);
+        if ($name === 'json') $this->serialized[] = $e->args[0];
         return $out;
     }
 

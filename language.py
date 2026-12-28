@@ -134,6 +134,7 @@ class Function:
     effects: set
     body: Expr | None
     line: int
+    generics: tuple = ()
 
 
 def fields(module, nodes, source):
@@ -152,6 +153,16 @@ def substitute(t, bindings):
     return bindings.get(t, t)
 
 
+def parameters(module, node, project):
+    params = []
+    for token in node.children:
+        param = f"{module}::{token}"
+        if token in BUILTINS or param in project.symbols or param in params:
+            raise Diagnostic("declaration", project.sources[module], token, f"invalid type parameter {token}")
+        params.append(param)
+    return tuple(params)
+
+
 class Program:
     def __init__(self, project):
         self.sources = project.sources
@@ -162,6 +173,7 @@ class Program:
         self.functions = {}
         self.tests = []
         self.templates = {}
+        self.union_templates = set()
         self.specializations = {}
         for module, (_, decls) in project.modules.items():
             source = self.sources[module]
@@ -169,18 +181,26 @@ class Program:
                 first, *rest = decl.children
                 if decl.data == "record":
                     self.records[f"{module}::{first}"] = fields(module, rest, source)
-                elif decl.data == "template":
+                elif decl.data in ("template", "union_template"):
                     key = f"{module}::{first}"
-                    params = []
-                    for token in rest[0].children:
-                        param = f"{module}::{token}"
-                        if token in BUILTINS or param in project.symbols or param in params:
-                            raise Diagnostic("declaration", source, token, f"invalid type parameter {token}")
-                        params.append(param)
-                    self.templates[key] = params, fields(module, rest[1:], source)
+                    params = parameters(module, rest[0], project)
+                    if decl.data == "template":
+                        members = fields(module, rest[1:], source)
+                    else:
+                        self.union_templates.add(key)
+                        members = {}
+                        for variant in rest[1:]:
+                            tag, *payload = variant.children
+                            if tag in members or tag in BUILTINS:
+                                raise Diagnostic("declaration", source, tag, f"invalid variant {tag}")
+                            members[str(tag)] = type_of(module, payload[0]) if payload else None
+                    self.templates[key] = params, members
                 elif decl.data == "specialization":
                     key = f"{module}::{first}"
-                    self.specializations[key] = resolve(module, rest[0]), [type_of(module, t) for t in rest[1:]]
+                    tags = []
+                    if rest[-1].data == "tags":
+                        tags = [f"{module}::{t}" for t in rest.pop().children]
+                    self.specializations[key] = resolve(module, rest[0]), [type_of(module, t) for t in rest[1:]], tags
                 elif decl.data == "union":
                     name = f"{module}::{first}"
                     variants = self.unions[name] = {}
@@ -194,6 +214,7 @@ class Program:
                                         expression(module, s.children[1])) for s in decl.children])
                 else:
                     name, *parts = first.children
+                    generics = parameters(module, parts.pop(0), project) if parts[0].data == "parameters" else ()
                     params = fields(module, [n for n in parts if n.data == "field"], source)
                     result = type_of(module, parts[len(params)])
                     effects = [qualified(module, n) for n in parts[len(params)+1:]]
@@ -201,16 +222,24 @@ class Program:
                         raise Diagnostic("effects", source, name, "duplicate effect")
                     body = expression(module, rest[0]) if rest else None
                     self.functions[f"{module}::{name}"] = Function(
-                        params, result, set(effects), body, name.line)
+                        params, result, set(effects), body, name.line, generics)
 
-        for key, (base, args) in self.specializations.items():
+        for key, (base, args, tags) in self.specializations.items():
             if base not in self.templates:
-                raise self.diagnostic("type", key, f"expected a generic record, got {base}")
+                raise self.diagnostic("type", key, f"expected a type template, got {base}")
             params, members = self.templates[base]
             if len(args) != len(params):
                 raise self.diagnostic("type", key, f"{base} expects {len(params)} type arguments")
             bindings = dict(zip(params, args))
-            self.records[key] = {field: substitute(t, bindings) for field, t in members.items()}
+            if base in self.union_templates:
+                if len(tags) != len(members):
+                    raise self.diagnostic("type", key, f"{base} expects {len(members)} variant names")
+                self.unions[key] = dict(zip(tags, (substitute(t, bindings) for t in members.values())))
+                self.tags.update(dict.fromkeys(tags, key))
+            elif tags:
+                raise self.diagnostic("type", key, "record specialization cannot declare variants")
+            else:
+                self.records[key] = {field: substitute(t, bindings) for field, t in members.items()}
 
     def diagnostic(self, kind, symbol, message, at=None):
         source = self.sources[symbol.split("::")[0]]

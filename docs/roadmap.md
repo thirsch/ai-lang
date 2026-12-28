@@ -1,25 +1,29 @@
-# Execution models
+# Development status: 0.4.0-dev
 
 The reference interpreter walks a checked syntax tree in Python.
-The [development compiler](compiler.md) lowers it to instructions for a
-stack VM with explicit call frames, tail calls and instruction budgets.
-Both execution paths share typed host ports. The standalone CLI bundles
-CPython. The [native backend](compiler.md#native-executables) uses the Go
-compiler to produce standalone application binaries. The two PHP paths remain optional.
+The [development compiler](compiler.md) targets two stack VMs with explicit
+call frames, tail calls and instruction budgets. The native VM reads the same
+`.pyz` archive as the Python VM. The [native backend](compiler.md#native-executables)
+uses Go to produce application binaries with an optional loopback HTTP host
+and SQLite storage. The standalone CLI bundles CPython. Both PHP paths remain
+optional, including the incremental compiler for shared hosting.
 
-Future work:
+## Available for local testing
 
-1. **Distribution.** Verify standalone builds on multiple operating systems
-   and architectures. Publish checksummed binaries with third-party notices.
-2. **VM performance.** Measure startup, peak memory and call-heavy workloads.
-   Compare with the [existing baseline](benchmarks.md) and add a second VM
-   implementation that can run independently of CPython.
-3. **Native hosting.** Add native HTTP and SQLite adapters, evaluate tail-call
-   lowering and profile allocations in collection-heavy programs.
-4. **Language and tools.** Extend named generic records to generic functions
-   and variants. Evaluate a package registry and incremental editor diagnostics.
+- [Generic functions, records and variants](../samples/generics/) with
+  inferred call types and named specializations.
+- [Static registries](packages.md) with local staging, exact versions,
+  checksum verification and offline builds.
+- [Incremental VS Code diagnostics](../editors/vscode/) for unsaved edits.
+- [Offline SDK](sdk.md) with a native VM, compiler and vendored dependencies.
+- [Benchmarks](benchmarks.md) for process latency, throughput, memory
+  and integer pipeline allocations.
 
-These are design options, not shipped features or a release schedule.
-Any new implementation should pass the same test corpus, including error
-propagation inside loops, integer precision, deterministic ordering, call
-traces and type errors. The specification remains independent of the target.
+## Before a public release
+
+Linux x86-64 was tested locally. Linux ARM64 application and VM binaries
+were exercised under QEMU. Windows x86-64 and macOS x86-64/ARM64 builds
+were cross-compiled. Confirm execution on target hardware and check the
+platform CI results. Review third-party notices, platform compatibility
+and release checksums before distributing SDKs. The current public
+release is 0.3.0; these changes are in the development checkout.

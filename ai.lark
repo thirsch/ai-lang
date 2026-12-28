@@ -2,18 +2,21 @@
 program: module
 context: module+
 module: "@" NAME ";" decl*
-?decl: record | template | specialization | union | port | function | stub | example
+?decl: record | template | union_template | specialization | union | port | function | stub | example
 record: TYPE "{" field ("," field)* "}" ";"
 template: TYPE "[" parameters "]" "{" field ("," field)* "}" ";"
+union_template: TYPE "[" parameters "]" "=" variant ("|" variant)* ";"
 parameters: TYPE ("," TYPE)*
-specialization: TYPE "=" upper "[" type ("," type)* "]" ";"
+specialization: TYPE "=" upper "[" type ("," type)* "]" ["(" tags ")"] ";"
+tags: TYPE ("," TYPE)*
 union: TYPE "=" variant ("|" variant)* ";"
 variant: TYPE ["(" type ")"]
 field: NAME ":" type
-port: "$" signature ";"
+port: "$" plain_signature ";"
 function: signature "=" expr ";"
 stub: signature ";"
-signature: NAME "(" [field ("," field)*] ")" ":" type ["~" path ("," path)*]
+plain_signature: NAME "(" [field ("," field)*] ")" ":" type
+signature: NAME ["[" parameters "]"] "(" [field ("," field)*] ")" ":" type ["~" path ("," path)*]
 example: "#" sample ["~" "[" [sample ("," sample)*] "]"] ";"
 sample: call "=" expr
 

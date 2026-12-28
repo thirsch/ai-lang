@@ -15,6 +15,9 @@ On Windows use `py -m venv .venv` and `.venv\Scripts\python.exe`.
 The nested array above passes one list to `sum`. Expect `42`.
 `examples/` connects a billing calculation, a storage port and a view.
 `tests/fixtures/features.ai` demonstrates collections, decimals and typed JSON.
+`samples/generics/` demonstrates generic functions, records and variants.
+With Go 1.22+ available, try `.venv/bin/python ai.py test . --native-vm`
+and `.venv/bin/python ai.py test . --native`.
 The `.php` templates are only used by the optional transpiler.
 
 For a local SQLite demo, run

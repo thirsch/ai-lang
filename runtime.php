@@ -274,17 +274,17 @@ function ai_parse($type, string $text): array {
 }
 
 // @cli
-function arguments(string $name, $args): array {
-    $types = SIGNATURES[$name][0];
+function arguments(string $name, $args, ?array $types = null): array {
+    $types ??= SIGNATURES[$name][0] ?? throw new RuntimeException("$name: expected a concrete entry point");
     if (!is_array($args) || !array_is_list($args) || count($types) !== count($args)) {
         throw new RuntimeException("$name: expected an array of ".count($types).' arguments');
     }
     return array_map(__NAMESPACE__.'\\decode', $types, $args);
 }
 
-function invoke(string $name, $args, callable $port) {
+function invoke(string $name, $args, callable $port, ?array $testTypes = null) {
     if (!isset(FUNCTIONS[$name])) throw new RuntimeException("unknown function $name");
-    $args = arguments($name, $args);
+    $args = arguments($name, $args, $testTypes);
     foreach (EFFECTS[$name] ?? [] as $key) {
         $args[] = fn(...$values) => $port($key, $values);
     }
@@ -298,7 +298,7 @@ function run(string $name, array $args = [], array $ports = []) {
     });
 }
 
-function replay(string $name, $args, $steps) {
+function replay(string $name, $args, $steps, ?array $testTypes = null) {
     if (!is_array($steps) || !array_is_list($steps)) throw new RuntimeException('invalid replay');
     $at = 0;
     $result = invoke($name, $args, function ($key, $values) use (&$at, $steps) {
@@ -308,16 +308,16 @@ function replay(string $name, $args, $steps) {
             throw new RuntimeException("unexpected port call $key");
         }
         return decode(SIGNATURES[$key][1], $step[2]);
-    });
+    }, $testTypes);
     if ($at !== count($steps)) throw new RuntimeException('unused replay step');
     return $result;
 }
 
 function main(array $argv): void {
     if (($argv[1] ?? '') === 'test' && count($argv) === 2) {
-        foreach (TESTS as [$name, $args, $expected, $steps, $line]) {
+        foreach (TESTS as [$name, $args, $expected, $steps, $line, $signature]) {
             try {
-                $actual = replay($name, $args, $steps);
+                $actual = replay($name, $args, $steps, $signature[0]);
                 if ($actual !== $expected) {
                     throw new RuntimeException('expected '.json_encode($expected).', got '.json_encode($actual));
                 }

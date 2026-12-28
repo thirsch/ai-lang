@@ -110,7 +110,7 @@ final class Compiler
     private function http(string $handler, Symbols $symbols): string
     {
         $fn = $symbols->functions[$handler] ?? null;
-        if (!$fn || $fn['port'] || array_values($fn['params']) !== ['server::Request']
+        if (!$fn || $fn['port'] || $fn['generics'] || array_values($fn['params']) !== ['server::Request']
             || !in_array($fn['result'], ['server::Response', 'server::WebResponse'], true)) {
             throw new CompileError("$handler: expected server::Request and server::Response or server::WebResponse");
         }

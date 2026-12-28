@@ -106,8 +106,26 @@ Optionen und Ergebnissen. Die Regeln für `Set` gelten nach der Ersetzung.
 
 Zwei verschieden benannte Spezialisierungen sind verschiedene Typen.
 Für Signaturen, Literale und `parse` wird der konkrete Name verwendet.
-`ctx` nimmt Vorlage und Spezialisierung auf. Generische Funktionen, Varianten
-und direkte Typanwendungen in Signaturen gehören nicht zu diesem Entwurf.
+`ctx` nimmt Vorlage und Spezialisierung auf. Direkte Typanwendungen in
+Signaturen gehören nicht zu diesem Entwurf.
+
+### Generische Varianten
+
+```ai
+@reading;
+Choice[Left,Right]=First(Left)|Second(Right);
+Reading=Choice[I,S](Amount,Reason);
+Flag=Choice[B,S](Enabled,Disabled);
+value(r:Reading):I=case(r){Amount(n):n,Reason(s):0};
+#value(Amount(42))=42;
+```
+
+Es gelten die gleichen Regeln für Typparameter und Ersetzung wie bei
+Records. Die Namen der Varianten einer Vorlage sind eindeutig und lokal.
+Die Spezialisierung vergibt in derselben Reihenfolge neue Konstruktoren,
+auch für Varianten ohne Nutzwert. Sie gehören zum spezialisierenden Modul.
+Für Konstruktion, Muster und JSON gelten diese neuen Namen:
+`Amount(42)` wird als `{"reading::Amount":42}` übertragen.
 
 ## 4. Funktionen und Typprüfung
 
@@ -129,6 +147,29 @@ aus `total(xs:[Line])`. Bei `len([])` allein bleibt er offen. Ein unlösbarer
 oder nicht vollständig bestimmter Typ ist ein statischer Fehler. Die
 Feldzugehörigkeit muss aus dem Typ des Empfängers folgen; es wird kein
 Record anhand gleichnamiger Felder gesucht.
+
+### Generische Funktionen
+
+```ai
+@lists;
+first[T](xs:[T]):T?=at(xs,0);
+#first([2,4])=some(2);
+#first(["a","b"])=some("a");
+head[T](xs:[T],other:T):T=case(first(xs)){some(v):v,none:other};
+#head([],false)=false;
+```
+
+Für Typparameter hinter dem Funktionsnamen gelten die obigen Namensregeln.
+Der Rumpf muss für beliebige, voneinander unabhängige Typen gültig sein.
+`x==x` ist für `x:T` zulässig, `x+x` setzt einen bekannten Zahlentyp voraus.
+Bei jedem Aufruf, auch in Rekursion und Beispielen, bestimmt die Typprüfung
+die Typparameter neu aus Argumenten und erwartetem Ergebnis. Offene Typen
+sind Fehler. Die exakte Effektmenge bleibt dabei unverändert.
+
+Ports, externe Einstiegspunkte, Zieltypen von `parse` und Eingaben von `json`
+erfordern konkrete Typen. Generische Funktionen können konkrete Ports
+aufrufen. Als Einstiegspunkt eignet sich etwa `firstNumber(xs:[I]):I?=first(xs);`.
+Beispiele dürfen eine generische Funktion direkt testen.
 
 ## 5. Auswertung
 

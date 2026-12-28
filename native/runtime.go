@@ -569,7 +569,10 @@ func builtin(name string, a ...V) V {
 }
 
 func arguments(key string, data V) List {
-	types := signatures[key].(List)[0].(List)
+	return decodeArgs(key, data, signatures[key].(List)[0].(List))
+}
+
+func decodeArgs(key string, data V, types List) List {
 	values, ok := data.(List)
 	if !ok || len(values) != len(types) {
 		panic("invalid argument array for " + key)
@@ -581,9 +584,30 @@ func arguments(key string, data V) List {
 	return out
 }
 
-type Host struct{ steps List }
+type Host struct {
+	steps List
+	live  func(string, List) V
+}
+
+type Tail struct {
+	fn   func(*Host, List) V
+	args List
+}
+
+func finish(h *Host, value V) V {
+	for {
+		tail, ok := value.(Tail)
+		if !ok {
+			return value
+		}
+		value = tail.fn(h, tail.args)
+	}
+}
 
 func (h *Host) port(key string, args List) V {
+	if h.live != nil {
+		return h.live(key, args)
+	}
 	if len(h.steps) == 0 {
 		panic("unexpected port " + key)
 	}
@@ -595,39 +619,40 @@ func (h *Host) port(key string, args List) V {
 	return decode(signatures[key].(List)[1], step[2])
 }
 
-func invoke(key string, data, steps V) V {
-	h := Host{steps.(List)}
-	result := functions[key](&h, arguments(key, data))
+func invoke(key string, args List, steps V) V {
+	h := Host{steps: steps.(List)}
+	result := finish(&h, functions[key](&h, args))
 	if len(h.steps) > 0 {
 		panic("unused replay step")
 	}
 	return result
 }
 
+var hostMain func()
+
 func main() {
-	label := entry
 	defer func() {
 		if err := recover(); err != nil {
-			fmt.Fprintln(os.Stderr, "ai-lang native runtime:", label+":", err)
+			fmt.Fprintln(os.Stderr, "ai-lang native runtime:", err)
 			os.Exit(1)
 		}
 	}()
+	if hostMain != nil {
+		hostMain()
+		return
+	}
+	runCLI(os.Args[1:])
+}
+
+func runCLI(rest []string) {
 	if entry == "" {
 		for _, row := range tests {
-			test := row.(List)
-			key := test[0].(string)
-			label = fmt.Sprint(key, ":", test[4])
-			actual := invoke(key, test[1], test[3])
-			expected := decode(signatures[key].(List)[1], test[2])
-			if !equal(actual, expected) {
-				panic("expected " + wire(expected) + ", got " + wire(actual))
-			}
+			checkCase(row.(List))
 		}
 		fmt.Println(len(tests), "tests passed")
 		return
 	}
 	args, steps := "[]", "[]"
-	rest := os.Args[1:]
 	if len(rest) > 0 && rest[0] != "--replay" {
 		args = rest[0]
 		rest = rest[1:]
@@ -637,5 +662,20 @@ func main() {
 	} else if len(rest) > 0 {
 		panic("usage: app [args] [--replay steps]")
 	}
-	fmt.Println(wire(invoke(entry, raw(args), raw(steps))))
+	fmt.Println(wire(invoke(entry, arguments(entry, raw(args)), raw(steps))))
+}
+
+func checkCase(test List) {
+	key := test[0].(string)
+	defer func() {
+		if err := recover(); err != nil {
+			panic(fmt.Sprintf("%s:%v: %v", key, test[4], err))
+		}
+	}()
+	sig := test[5].(List)
+	actual := invoke(key, decodeArgs(key, test[1], sig[0].(List)), test[3])
+	expected := decode(sig[1], test[2])
+	if !equal(actual, expected) {
+		panic("expected " + wire(expected) + ", got " + wire(actual))
+	}
 }

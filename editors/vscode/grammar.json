@@ -9,7 +9,7 @@
     { "name": "keyword.control.ai-lang", "match": "\\b(case|keep|fold|sort|map|parse|dict)\\b|=>|[?$#~]" },
     { "name": "constant.language.ai-lang", "match": "\\b(true|false|some|none|ok|err)\\b" },
     { "name": "storage.type.ai-lang", "match": "\\b[A-Z]\\w*\\b" },
-    { "name": "entity.name.function.ai-lang", "match": "\\b[a-z]\\w*(?=\\s*\\()" },
+    { "name": "entity.name.function.ai-lang", "match": "\\b[a-z]\\w*(?=\\s*(?:\\[[A-Z][\\w,\\s]*\\]\\s*)?\\()" },
     { "name": "constant.numeric.ai-lang", "match": "\\b[0-9]+(\\.[0-9]+)?\\b" }
   ]
 }

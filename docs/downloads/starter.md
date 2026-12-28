@@ -21,4 +21,9 @@ On macOS/Linux, `./ai` is shorthand for `.venv/bin/python ai.py`
 (`chmod +x ai` if your ZIP tool dropped the executable bit).
 The included `.php` files are templates for optional PHP export.
 
+To try the bytecode compiler, run
+`.venv/bin/python ai.py build hello hello::greet -o build/greet.pyz` and
+`.venv/bin/python build/greet.pyz '["World"]'`. With Go 1.22+ installed,
+`.venv/bin/python ai.py build-vm` builds a separate runner for the same archive.
+
 [Documentation](https://github.com/thirsch/ai-lang) · MIT (see `LICENSE`)

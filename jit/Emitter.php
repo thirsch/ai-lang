@@ -32,8 +32,9 @@ final class Emitter
         return $var;
     }
 
-    private static function hint($type): string
+    private static function hint($type, array $generics): string
     {
+        if (in_array($type, $generics, true)) return 'mixed';
         return match ($type) {
             'I' => 'int|string', 'S','D' => 'string', 'B' => 'bool', default => 'array',
         };
@@ -52,14 +53,14 @@ final class Emitter
             $params = $env = $this->ports = [];
             foreach ($fn['params'] as $param => $type) {
                 $env[$param] = $this->variable($param);
-                $params[] = self::hint($type).' '.$env[$param];
+                $params[] = self::hint($type, $fn['generics']).' '.$env[$param];
             }
             foreach ($fn['effects'] as $port) {
                 $this->ports[$port] = $this->variable(explode('::', $port)[1]);
                 $params[] = 'callable '.$this->ports[$port];
             }
             $local = substr(strrchr($this->symbols->names[$key], '\\'), 1);
-            $this->line("function $local(".implode(', ', $params).'): '.self::hint($fn['result']));
+            $this->line("function $local(".implode(', ', $params).'): '.self::hint($fn['result'], $fn['generics']));
             $this->line('{');
             ++$this->depth;
             $this->write($body, $env);
@@ -296,7 +297,9 @@ final class Emitter
             }
             $first = array_shift($steps);
             $rest = array_map(fn($s) => "[$s]", $steps);
-            $rows[] = "[$first, [".implode(', ', $rest).'], '.$samples[0][0]->line.']';
+            $main = $samples[0][0];
+            $signature = [array_map(fn($arg) => Checker::resolved($arg->type), $main->args), Checker::resolved($main->type)];
+            $rows[] = "[$first, [".implode(', ', $rest).'], '.$main->line.', '.var_export($signature, true).']';
         }
         return "<?php\nreturn [\n".implode(",\n", $rows)."\n];\n";
     }

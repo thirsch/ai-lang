@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import tempfile
+import registry
 
 
 LIBRARY = Path(__file__).resolve().parent / "stdlib/packages"
@@ -51,7 +52,7 @@ def files(source, package=False):
         return [source]
     found = []
     for folder, dirs, names in os.walk(source):
-        dirs[:] = [d for d in dirs if d not in (".git", ".venv", "node_modules")]
+        dirs[:] = [d for d in dirs if d not in (".git", ".venv", "node_modules", ".ai-cache")]
         if package:
             dirs[:] = [d for d in dirs if d not in ("build", "dist") and
                        not (Path(folder) / d / "ai.json").exists()]
@@ -74,11 +75,12 @@ def target(directory, value):
     return (directory / value).resolve()
 
 
-def resolve(root, data):
+def resolve(root, data, base=None, *, locked=False):
     """Hash the same source snapshots subsequently passed to the parser."""
     seen, active, packages, sources = {}, set(), {}, []
+    remote = registry.Registry(root, base, locked=locked)
 
-    def visit(directory, package):
+    def visit(directory, package, snapshot=None, sha=None):
         name = package["name"]
         if name in active:
             raise ValueError(f"dependency cycle at {name}")
@@ -89,15 +91,21 @@ def resolve(root, data):
         seen[name] = directory
         active.add(name)
         hashes = {}
-        for path in files(directory, package=True):
-            body = path.read_bytes()
-            hashes[path.relative_to(directory).as_posix()] = hashlib.sha256(body).hexdigest()
-            sources.append((path, body.decode("utf-8")))
+        if snapshot is None:
+            snapshot = [(p, p.read_bytes().decode("utf-8")) for p in files(directory, package=True)]
+        for path, text in snapshot:
+            hashes[path.relative_to(directory).as_posix()] = hashlib.sha256(text.encode()).hexdigest()
+            sources.append((path, text))
         if directory != root:
             if not hashes:
                 raise ValueError(f"{name}: no .ai files found")
             packages[name] = dict(version=package["version"], dependencies=package["dependencies"], files=hashes)
+            if sha:
+                packages[name]["sha256"] = sha
         for dep, value in sorted(package["dependencies"].items()):
+            if value.startswith("pkg:"):
+                visit(*remote.get(dep, value[4:]))
+                continue
             child = target(directory, value)
             info = manifest(child)
             if info["name"] != dep:
@@ -121,19 +129,30 @@ def sources(source):
     return items
 
 
-def change(root, command, argument=None):
+def change(root, command, argument=None, base=None):
     data = manifest(root)
     deps = data["dependencies"]
     if command == "add":
-        name = manifest(target(root, argument))["name"]
-        if name in deps and deps[name] != argument:
+        versioned = registry.SPEC.fullmatch(argument)
+        if versioned:
+            name, version = versioned.groups()
+            argument = "pkg:" + version
+        else:
+            name = manifest(target(root, argument))["name"]
+        if name in deps and deps[name] != argument and not (versioned and deps[name].startswith("pkg:")):
             raise ValueError(f"{name} already points to {deps[name]}")
         deps[name] = argument
     elif command == "remove":
         if argument not in deps:
             raise ValueError(f"unknown dependency {argument}")
         del deps[argument]
-    _, lock = resolve(root, data)
+    _, lock = resolve(root, data, base, locked=command == "fetch")
+    if command == "fetch":
+        saved = root / "ai.lock"
+        if not saved.is_file() or json.loads(saved.read_bytes()) != lock:
+            raise ValueError("dependencies changed; review them before updating ai.lock")
+        print(f"Verified {len(lock['packages'])} dependencies")
+        return
     if command != "lock":
         write(root / "ai.json", data)
     write(root / "ai.lock", lock)

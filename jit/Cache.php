@@ -182,7 +182,7 @@ final class Cache
             foreach ($plan as $module) {
                 $functions += $module['names'];
                 foreach ($module['api']['functions'] as $key => $fn) {
-                    $signatures[$key] = [array_values($fn['params']), $fn['result']];
+                    if (!$fn['generics']) $signatures[$key] = [array_values($fn['params']), $fn['result']];
                     $effects[$key] = $fn['effects'];
                 }
                 if (isset($module['tests'])) array_push($tests, ...require $dir.$module['tests']);

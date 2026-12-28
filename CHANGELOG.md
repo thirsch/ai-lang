@@ -2,14 +2,17 @@
 
 ## 0.4.0 — Unreleased
 
-- Compile native executables and inline tests through Go, with checked
-  integer loops. Compare latency, throughput and peak memory with Python
-  and PHP using `python -m tools.compare` and `--batch 32`.
-- Introduce language draft 0.3 with generic record templates and named
-  specializations across all backends.
-- Resolve local packages, verify dependency locks and export sources for
-  PHP. Include `std:stats` and `std:text`.
-- Provide a VS Code extension with diagnostics and symbol completion.
+- Compile native executables and inline tests through Go, with tail calls,
+  checked integer arithmetic and fused collection loops. Measure latency,
+  throughput, peak memory and allocations with `python -m tools.compare`.
+- Build native HTTP servers with versioned SQLite storage. Cross-compile
+  for Linux, Windows and macOS with `--target`.
+- Introduce language draft 0.3 with inferred generic functions and named
+  record and variant specializations across all backends.
+- Resolve local packages and exact versions from static registries, verify
+  dependency locks and export sources for PHP. Include `std:stats` and `std:text`.
+- Provide a VS Code extension with incremental diagnostics, symbol completion,
+  hover signatures and definitions.
 - Create a project with `ai init`. Compile a function with `ai build` and
   run it with `ai exec` or Python's standard library.
 - Use `--vm` for source execution, tests and HTTP handlers. The stack VM
@@ -18,6 +21,8 @@
 - Inspect source diagnostics with line and column information, including
   machine-readable `ai check --json` output.
 - Build and smoke-test a standalone CLI with an embedded Python runtime.
+- Run bytecode independently of Python with `ai build-vm` and `ai test --native-vm`.
+  Package the CLI, native VM, Go toolchain and SQLite sources as an offline SDK.
 
 ## 0.3.0 — Experimental · 2026-12-28
 

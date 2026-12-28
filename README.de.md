@@ -20,8 +20,16 @@ Python-Installation kompilieren und ausführen.
 Mit Go ab 1.22 auf dem Build-Rechner liefert `./ai build ../gruss --native`
 eine eigenständig ausführbare Datei `../gruss/build/app`. Sie enthält die
 Laufzeit und braucht am Ziel weder Go noch Python oder PHP. Weitere Neuerungen
-sind [generische Records](samples/generics/pairs.ai), [lokale Pakete](docs/packages.md),
+sind [generische Records](samples/generics/pairs.ai), [Funktionen und Varianten](samples/generics/collections.ai),
+[Paketregistrys](docs/packages.md),
 die Bibliotheken `std:stats` und `std:text` sowie die [VS-Code-Erweiterung](editors/vscode/).
+
+`./ai build-vm` erzeugt eine eigenständige VM für `.pyz`-Programme.
+Mit `./ai build demo table::handle --native --http -o build/table` und
+`./build/table --db build/table.sqlite` läuft die Demo unter
+`http://127.0.0.1:8080/table`. Für SQLite braucht der Build Go ab 1.26 und
+beim ersten Mal die festgelegten Module. Das [Offline-SDK](docs/sdk.md)
+enthält die Werkzeuge und Abhängigkeiten.
 
 **ai-lang 0.4.0-dev · Experimentelle Programmiersprache für KI-Agenten.**
 Jede Funktion hat eine vollständige Signatur und kann eigene Testfälle tragen.
@@ -325,7 +333,7 @@ Gemessen mit `o200k_base` an den sechs Funktionen der drei Beispielmodule:
 
 | Eingabe | Tokens |
 |---|---:|
-| Kurzreferenz, einmalig | 577 |
+| Kurzreferenz, einmalig | 622 |
 | Alle Quelldateien | 481 |
 | Alle Funktionen im kompakten Kontextformat | 472 |
 | Nur `store::quote` samt Typen, Signaturen und Fällen | 129 |
