@@ -19,6 +19,7 @@ def build():
         "--log-level", "WARN", "--name", "ai", "--distpath", str(out),
         "--workpath", str(work), "--specpath", str(work),
         "--copy-metadata", "lark",
+        "--exclude-module", "readline",
     ]
     for path in ("ai.lark", "VERSION", "LICENSE", "stdlib/http.php", "stdlib/server.ai",
                  "stdlib/packages/stats/ai.json", "stdlib/packages/stats/stats.ai",

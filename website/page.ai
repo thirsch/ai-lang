@@ -4,7 +4,7 @@ text(de:B,english:S,german:S):S={de=>german;english};
 icon(path:S):S="<svg width='19' height='19' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='"++path++"'/></svg>";
 brand():S="<a class='brand' href='/'><img src='/assets/logo.svg' width='38' height='38' alt=''>ai-lang</a>";
 repo():S="https://github.com/thirsch/ai-lang";
-version():S="0.3.0";
+version():S="0.4.0";
 starter():S=repo()++"/releases/download/v"++version()++"/ai-lang-"++version()++"-starter.zip";
 
 header(de:B):S=join([
@@ -60,7 +60,12 @@ details(de:B):S=join([
   "<p><a href='",starter(),"'>",text(de,"Download the starter (ZIP)","Starterprojekt herunterladen (ZIP)"),"</a>",
   text(de," and unzip it. With Python 3.10 or later, run these commands to start your first page at localhost:8080. PHP is optional."," und entpacken. Starte deine erste Seite mit Python ab 3.10 unter localhost:8080. PHP ist optional."),"</p>",
   "<a href='/assets/reference.txt' download='CORE.txt'>",text(de,"Download the AI reference","Kurzreferenz für Modelle herunterladen")," ",icon("M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"),"</a></div>",
-  "<pre><code>python3 -m venv .venv\n. .venv/bin/activate\npython -m pip install -r requirements.txt\npython ai.py test src\npython ai.py serve src home::handle --port 8080</code></pre></section></main>",
+  "<pre><code>python3 -m venv .venv\n. .venv/bin/activate\npython -m pip install -r requirements.txt\npython ai.py test src\npython ai.py serve src home::handle --port 8080</code></pre></section>",
+  "<section class='info quick' id='native'><div><h2>",text(de,"Compile offline","Offline kompilieren"),"<span>.</span></h2>",
+  "<p>",text(de,"The SDK includes the compiler and bytecode VM. Try both on the same project. The native executable runs without Python, PHP or Go.","Das SDK enthält den Compiler und die Bytecode-VM. Probiere beide am selben Projekt aus. Das native Programm läuft ohne Python, PHP oder Go."),"</p>",
+  "<p><a href='",repo(),"/releases/tag/v",version(),"'>",text(de,"Download v","Downloads für v"),version(),"</a>",
+  text(de," · SDKs for Linux, macOS and Windows, examples, PHP and the VS Code extension."," · SDKs für Linux, macOS und Windows, Beispiele, PHP und die VS-Code-Erweiterung."),"</p></div>",
+  "<pre><code>./ai init hello\n./ai build hello\n./ai-vm hello/build/app.pyz\n./ai build hello --native -o greet\n./greet</code></pre></section></main>",
   "<footer class='wrap'>",brand(),"<span>",text(de,"This site is written in ai-lang.","Diese Seite ist in ai-lang geschrieben."),"</span><a href='#'>",text(de,"Back to top","Nach oben")," ",icon("M12 20V4m-7 7 7-7 7 7"),"</a></footer></body></html>"
 ],"");
 

@@ -15,7 +15,7 @@ argument so the CLI can find the manifest. For example, from a checkout:
 
 The outputs are `{"some":"4.0"}` and `"ababab"`. Browse the tested
 [statistics](../stdlib/packages/stats/stats.ai) and [text](../stdlib/packages/text/text.ai)
-modules. Their sources ship with the development CLI.
+modules. Their sources ship with the CLI.
 
 ## Static registry
 

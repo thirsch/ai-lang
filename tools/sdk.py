@@ -14,6 +14,34 @@ import zipfile
 from native_build import ROOT, go_tool
 
 
+def include_notices(sdk, binary):
+    from PyInstaller.archive.readers import CArchiveReader
+
+    notices = sdk / "licenses"
+    shutil.copytree(ROOT / "tools/notices", notices)
+    python_license = Path(sysconfig.get_path("stdlib")) / "LICENSE.txt"
+    if not python_license.is_file():
+        python_license = Path(sys.base_prefix) / "LICENSE.txt"
+    shutil.copyfile(python_license, notices / "Python.txt")
+    versions = [f"CPython {sys.version.split()[0]}"]
+    for dist, filename in (("lark", "LICENSE"), ("pyinstaller", "COPYING.txt")):
+        versions.append(f"{dist} {importlib.metadata.version(dist)}")
+        source = next(p for p in importlib.metadata.files(dist) if p.as_posix().endswith("/licenses/" + filename))
+        shutil.copyfile(source.locate(), notices / (dist + ".txt"))
+    binaries = sorted(name for name, entry in CArchiveReader(str(binary)).toc.items() if entry[-1] == "b")
+    if not binaries or any("readline" in name.lower() for name in binaries):
+        raise RuntimeError("Review the CLI library inventory before shipping")
+    (notices / "components.txt").write_text(
+        "\n".join(versions + ["", "Bundled CLI binaries:"] + binaries) + "\n", encoding="utf-8")
+    vendor = sdk / "vendor"
+    for line in (vendor / "modules.txt").read_text(encoding="utf-8").splitlines():
+        if line.startswith("# "):
+            module = line.split()[1]
+            license_file = vendor / module / "LICENSE"
+            if not license_file.is_file() or not license_file.stat().st_size:
+                raise RuntimeError(f"Missing license for {module}")
+
+
 def smoke(sdk, suffix):
     with tempfile.TemporaryDirectory() as temp:
         work = Path(temp)
@@ -81,15 +109,7 @@ def assemble():
         shutil.copy2(ROOT / "docs/sdk.md", sdk / "README.md")
         (sdk / "demo").mkdir()
         shutil.copy2(ROOT / "demo/table.ai", sdk / "demo")
-        notices = sdk / "licenses"
-        notices.mkdir()
-        python_license = Path(sysconfig.get_path("stdlib")) / "LICENSE.txt"
-        if not python_license.is_file():
-            python_license = Path(sys.base_prefix) / "LICENSE.txt"
-        shutil.copyfile(python_license, notices / "Python.txt")
-        for dist, filename in (("lark", "LICENSE"), ("pyinstaller", "COPYING.txt")):
-            source = next(p for p in importlib.metadata.files(dist) if p.as_posix().endswith("/licenses/" + filename))
-            shutil.copyfile(source.locate(), notices / (dist + ".txt"))
+        include_notices(sdk, binary)
         archive = Path(temp) / out.name
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=5) as z:
             for path in sorted(sdk.rglob("*")):

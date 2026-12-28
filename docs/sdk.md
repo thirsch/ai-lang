@@ -1,10 +1,19 @@
 # ai-lang offline SDK
 
+Choose the ZIP matching your **build machine** from the
+[0.4.0 release](https://github.com/thirsch/ai-lang/releases/tag/v0.4.0).
+`darwin` means macOS, `arm64` includes Apple Silicon, and `amd64` means
+64-bit Intel or AMD. Linux builds target glibc. Check the ZIP against
+`SHA256SUMS` with `sha256sum`, `shasum -a 256` or PowerShell `Get-FileHash`.
+The binaries are unsigned and the macOS packages are not notarized.
+
 Extract the entire archive with a tool that preserves executable bits.
 Keep `ai`, `go/` and `vendor/` together. The CLI includes CPython and Lark.
 It uses the adjacent Go toolchain and pinned SQLite sources when compiling
 native programs. The build host needs a compatible OS, architecture, system
 libraries, a writable temporary directory and space for the Go build cache.
+Run the examples from the extracted directory. In PowerShell, use `.\ai.exe`
+and `.\ai-vm.exe`, and add `.exe` to native output names and invocations.
 
 ```sh
 ./ai init hello
@@ -28,6 +37,6 @@ Give Windows executables an `.exe` suffix. Try the included SQLite example:
 Visit `http://127.0.0.1:8080/table`. The host listens on loopback.
 Stop it with Ctrl+C.
 
-This development SDK is for local evaluation. See `LICENSE`, `licenses/`,
-`go/LICENSE`, `go/PATENTS` and the individual licenses in `vendor/`. Review
-platform library licenses and redistribution requirements before publication.
+Use trusted projects only. The compiler and runtime have no sandbox.
+See `LICENSE`, `licenses/README.md`, `licenses/components.txt`, `go/LICENSE`,
+`go/PATENTS` and the individual licenses in `vendor/` for redistribution.

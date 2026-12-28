@@ -75,6 +75,16 @@ jobs:
       - run: python -m tools.sdk
       - run: python -m tools.compare --allocations
       - run: python -m tools.compare --vm
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
+        with:
+          name: sdk-${{ matrix.os }}
+          path: |
+            dist/*-sdk.zip
+            dist/*-sdk.zip.sha256
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 3
 
   php:
     runs-on: ubuntu-latest

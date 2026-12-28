@@ -1,10 +1,13 @@
 # ai-lang
 
-[English](README.md) · [Downloads](https://github.com/thirsch/ai-lang/releases/tag/v0.3.0) · [Projektseite](https://ai-lang.thirsch.de/de)
+[English](README.md) · [Downloads](https://github.com/thirsch/ai-lang/releases/tag/v0.4.0) · [Projektseite](https://ai-lang.thirsch.de/de)
 
-**Entwicklungsstand 0.4.0-dev:** Der neue [Compiler](docs/compiler.md)
-übersetzt `.ai` in Bytecode für die eigene virtuelle Maschine. Diese Funktionen
-sind im veröffentlichten Download 0.3.0 noch nicht enthalten.
+**Version 0.4.0:** Der [Compiler](docs/compiler.md) übersetzt `.ai` in
+Bytecode oder native Programme. Das [Offline-SDK](docs/sdk.md) enthält
+alle Werkzeuge für Linux (x64 und ARM64), macOS (Intel und Apple Silicon)
+oder Windows (x64). Wähle das passende ZIP und prüfe es anhand der
+[SHA-256-Prüfsummen](https://github.com/thirsch/ai-lang/releases/download/v0.4.0/SHA256SUMS).
+Im entpackten SDK oder nach der Einrichtung aus dem Quellcode:
 
 ```sh
 ./ai init ../gruss
@@ -31,7 +34,7 @@ Mit `./ai build demo table::handle --native --http -o build/table` und
 beim ersten Mal die festgelegten Module. Das [Offline-SDK](docs/sdk.md)
 enthält die Werkzeuge und Abhängigkeiten.
 
-**ai-lang 0.4.0-dev · Experimentelle Programmiersprache für KI-Agenten.**
+**ai-lang 0.4.0 · Experimentelle Programmiersprache für KI-Agenten.**
 Jede Funktion hat eine vollständige Signatur und kann eigene Testfälle tragen.
 Ein Modell kann gezielt eine Funktion laden und die Implementierungen ihrer
 Abhängigkeiten zunächst auslassen.

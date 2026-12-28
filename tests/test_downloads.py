@@ -47,6 +47,8 @@ class PublicDownloads(unittest.TestCase):
         # A development checkout still links to the latest published downloads.
         if not self.version.endswith("-dev"):
             self.assertIn(f'version():S="{self.version}";', (ROOT / "website/page.ai").read_text())
+            extension = json.loads((ROOT / "editors/vscode/package.json").read_text())
+            self.assertEqual(extension["version"], self.version)
 
     def test_interpreter_packages(self):
         for kind in ("starter", "examples"):
@@ -80,7 +82,12 @@ class PublicDownloads(unittest.TestCase):
                 for path, text in [("/", b"lang='en'"), ("/de", b"lang='de'"),
                                    ("/assets/site.js", b"/run/"), ("/assets/reference.txt", b"@mod;")]:
                     with urlopen(url + path, timeout=5) as response:
-                        self.assertIn(text, response.read())
+                        data = response.read()
+                        self.assertIn(text, data)
+                        if path in ("/", "/de") and not self.version.endswith("-dev"):
+                            self.assertIn(f"/releases/tag/v{self.version}'".encode(), data)
+                            self.assertIn(f"/releases/download/v{self.version}/ai-lang-{self.version}-starter.zip".encode(), data)
+                            self.assertIn(b"./ai build hello --native", data)
                 with urlopen(url + "/run/sum", data=b"[12,18,12]", timeout=5) as response:
                     self.assertEqual(response.read(), b"42")
             finally:

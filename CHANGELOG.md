@@ -1,6 +1,9 @@
 # Changelog
 
-## 0.4.0 — Unreleased
+## 0.4.0 — 2026-12-29
+
+The tools implement language draft 0.3. The language and bytecode format
+remain experimental. Rebuild bytecode from source when upgrading the tools.
 
 - Compile native executables and inline tests through Go, with tail calls,
   checked integer arithmetic and fused collection loops. Measure latency,

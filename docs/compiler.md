@@ -1,6 +1,6 @@
 # Compiler and virtual machine
 
-Available in the 0.4 development checkout. The grammar and type system are
+Available since 0.4.0. The grammar and type system are
 shared with the reference interpreter. PHP is optional throughout.
 
 ## Build a single program

@@ -1,14 +1,14 @@
-# Development status: 0.4.0-dev
+# Release status: 0.4.0
 
 The reference interpreter walks a checked syntax tree in Python.
-The [development compiler](compiler.md) targets two stack VMs with explicit
+The [compiler](compiler.md) targets two stack VMs with explicit
 call frames, tail calls and instruction budgets. The native VM reads the same
 `.pyz` archive as the Python VM. The [native backend](compiler.md#native-executables)
 uses Go to produce application binaries with an optional loopback HTTP host
 and SQLite storage. The standalone CLI bundles CPython. Both PHP paths remain
 optional, including the incremental compiler for shared hosting.
 
-## Available for local testing
+## Included in 0.4.0
 
 - [Generic functions, records and variants](../samples/generics/) with
   inferred call types and named specializations.
@@ -28,6 +28,6 @@ manager and HTTP/SQLite host, and builds and tests a relocated offline SDK.
 The benchmark jobs check the computed results. Their timings depend on
 runner load and have no pass/fail threshold.
 
-Before distributing SDKs, check the results for the exact release commit,
-review third-party notices and verify the release checksums. The current
-public release is 0.3.0; these changes are in the development checkout.
+See the [release downloads](https://github.com/thirsch/ai-lang/releases/tag/v0.4.0)
+for platform archives and SHA-256 checksums. The language and bytecode
+format are experimental. Keep source files so you can rebuild with future releases.
