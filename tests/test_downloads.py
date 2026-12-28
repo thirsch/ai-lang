@@ -84,6 +84,11 @@ class PublicDownloads(unittest.TestCase):
                     with urlopen(url + path, timeout=5) as response:
                         data = response.read()
                         self.assertIn(text, data)
+                        if path in ("/", "/de"):
+                            self.assertIn(b"AI agents" if path == "/" else b"KI-Agenten", data)
+                            for item in (b"ai ctx examples store::quote", b"~load", b"ai check", b"ai test",
+                                         b"/docs/ai-workflow.md", b"/docs/benchmarks.md"):
+                                self.assertIn(item, data)
                         if path in ("/", "/de") and not self.version.endswith("-dev"):
                             self.assertIn(f"/releases/tag/v{self.version}'".encode(), data)
                             self.assertIn(f"/releases/download/v{self.version}/ai-lang-{self.version}-starter.zip".encode(), data)

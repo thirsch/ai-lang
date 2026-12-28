@@ -67,6 +67,16 @@ output.error{font-size:15px;color:#ff9367}
 h2{font-size:clamp(32px,3.8vw,50px);letter-spacing:-.055em;line-height:1.12}
 .columns,.quick{display:grid;gap:5%;grid-template-columns:repeat(3,1fr)}
 .columns{margin-top:44px}
+.task{max-width:740px;font-size:19px;margin-top:22px}
+.context{display:grid;grid-template-columns:1fr 1fr;gap:6%;align-items:center;margin-top:48px}
+.context h3{margin-top:0}
+.context a{margin-top:14px;font-weight:750;text-decoration:underline;text-underline-offset:3px}
+.tokens{background:var(--panel);color:#edece6;border-radius:17px;padding:26px;font-size:15px}
+.tokens>code{color:#99cefb;overflow-wrap:anywhere}
+.tokens p{display:grid;grid-template-columns:1fr auto;color:inherit;margin-top:20px;align-items:center}
+.tokens p code{color:inherit}
+.tokens p::after{content:"";grid-column:1/-1;background:#81837f;height:8px;border-radius:4px;margin-top:7px}
+.tokens p:last-child::after{width:calc(129 / 472 * 100%);background:#ff743e}
 article,footer,.quick{border-top:1px solid var(--line)}
 h3{font-size:21px;letter-spacing:-.035em;margin:28px 0 16px}
 p code{color:var(--ink);font-size:.92em}
@@ -85,7 +95,7 @@ footer a:last-child{margin-left:auto}
   .btn{padding:0 14px;gap:6px}
   .hero p{max-width:95%}
   form{padding:0 3%}
-  .quick{grid-template-columns:1fr;gap:30px}
+  .quick,.context{grid-template-columns:1fr;gap:30px}
 }
 .quick p a{display:inline;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 @media(max-width:1100px){

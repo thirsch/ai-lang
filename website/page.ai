@@ -9,12 +9,12 @@ starter():S=repo()++"/releases/download/v"++version()++"/ai-lang-"++version()++"
 
 header(de:B):S=join([
   "<!doctype html><html lang='",text(de,"en","de"),"'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'>",
-  "<title>ai-lang · ",text(de,"Code for language models","Code für Sprachmodelle"),"</title>",
-  "<meta name='description' content='",text(de,"A small programming language for AI agents. Run typed functions and explore inline tests.","Eine kompakte Programmiersprache für KI. Probiere Funktionen mit Typen und Tests direkt im Browser aus."),"'>",
+  "<title>ai-lang · ",text(de,"A programming language for AI agents","Eine Programmiersprache für KI-Agenten"),"</title>",
+  "<meta name='description' content='",text(de,"See how AI agents can edit one function at a time with less context, explicit effects and tests built into the code.","So können KI-Agenten mit weniger Kontext einzelne Funktionen bearbeiten, externe Zugriffe erkennen und Änderungen direkt testen."),"'>",
   "<link rel='icon' href='/assets/logo.svg'><link rel='preload' href='/assets/manrope.woff2' as='font' type='font/woff2' crossorigin>",
   "<link rel='stylesheet' href='/assets/site.css'><script src='/assets/site.js' defer></script></head><body>",
   "<header><div class='wrap bar'>",brand(),"<span class='version'>v",version(),"</span>",
-  "<nav aria-label='",text(de,"Navigation","Hauptnavigation"),"'><a href='#examples'>",text(de,"Examples","Beispiele"),"</a><a href='#concepts'>",text(de,"Concepts","Konzept"),"</a>",
+  "<nav aria-label='",text(de,"Navigation","Hauptnavigation"),"'><a href='#examples'>",text(de,"Examples","Beispiele"),"</a><a href='#concepts'>",text(de,"For AI agents","Für KI-Agenten"),"</a>",
   "<a href='#start'>",text(de,"Quickstart","Schnellstart"),"</a><a href='",repo(),"'>GitHub ",icon("M6 18 18 6 M6 6h12v12"),"</a>",
   text(de,"<a href='/de' lang='de' hreflang='de'>Deutsch</a>","<a href='/' lang='en' hreflang='en'>English</a>"),"</nav>",
   "<button id='theme' aria-label='",text(de,"Dark theme","Dunkles Design"),"' aria-pressed='false'>",icon("M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"),"</button>",
@@ -22,8 +22,8 @@ header(de:B):S=join([
 ],"");
 
 intro(de:B):S=join([
-  "<main class='wrap'><section class='hero'><div><h1>",text(de,"Code for<br>language models","Code für<br>Sprachmodelle"),"<span>.</span></h1>",
-  "<p>",text(de,"ai-lang is a compact programming language for AI agents. Each function carries its types, effects and tests, so a model can work on one function at a time.","ai-lang ist eine kompakte Programmiersprache für KI. Typen, Effekte und Tests stehen direkt an der Funktion. So passt mehr Logik in weniger Kontext."),"</p>",
+  "<main class='wrap'><section class='hero'><div><h1>",text(de,"A language for<br>AI agents","Eine Sprache<br>für KI-Agenten"),"<span>.</span></h1>",
+  "<p>",text(de,"ai-lang is a programming language for AI agents that read, write and test code. An agent can load a single function with its types, external calls and tests, leaving more room in the prompt for your task.","ai-lang ist eine Programmiersprache für KI-Agenten, die Code lesen, schreiben und testen. Ein Agent kann gezielt eine Funktion mit ihren Typen, externen Aufrufen und Tests laden. So bleibt im Prompt mehr Platz für deine Aufgabe."),"</p>",
   "<div class='actions'><a class='btn primary' href='#examples'>",text(de,"Try the code","Code ausprobieren")," ",icon("M12 4v16m-7-7 7 7 7-7"),"</a>",
   "<a class='btn' href='#start'>",icon("M4 5l7 7-7 7m9-1h7")," ",text(de,"Quickstart","Schnellstart"),"</a></div></div>",
   "<img class='art' alt='",text(de,"From .ai source through type checking to execution","Von der .ai-Datei über die Typprüfung zur Ausführung"),"' src='/assets/layers.svg' width='560' height='460'></section>"
@@ -52,11 +52,16 @@ editor(de:B):S=join([
 
 article(title:S,body:S):S="<article><h3>"++title++"</h3><p>"++body++"</p></article>";
 details(de:B):S=join([
-  "<section id='concepts' class='info'><h2>",text(de,"One function in context","Eine Funktion, ihr ganzer Kontext"),"<span>.</span></h2><div class='columns'>",
-  article(text(de,"Types in the signature","Typen in der Signatur"),text(de,"<code>sum(xs:[I]):I</code> takes a list of integers and returns an integer. A caller can use the signature without reading the implementation.","<code>sum(xs:[I]):I</code> nimmt eine Liste ganzer Zahlen und liefert eine ganze Zahl. Wer die Funktion aufruft, kennt damit ihre Schnittstelle.")),
-  article(text(de,"Explicit effects","Effekte im Blick"),text(de,"<code>~server::load</code> declares a read from storage. A function without an effect list makes no external calls.","<code>~server::load</code> kennzeichnet einen Lesezugriff. Fehlt die Effektliste, kommt die Funktion ohne externe Aufrufe aus.")),
-  article(text(de,"Inline tests","Tests direkt am Code"),text(de,"<code>#sum([])=0;</code> specifies an edge case. The test stays with the function when you extract its context.","<code>#sum([])=0;</code> beschreibt einen Grenzfall. Ein Modell sieht beim Einlesen der Funktion gleich, was für die leere Liste gilt.")),
-  "</div></section><section id='start' class='info quick'><div><h2>",text(de,"Quickstart","Schnellstart"),"<span>.</span></h2>",
+  "<section id='concepts' class='info'><h2>",text(de,"How this helps an AI agent","Was die KI davon hat"),"<span>.</span></h2>",
+  "<p class='task'>",text(de,"Suppose you ask an agent to change a price lookup: “If the ID is empty, return an error before reading from storage.”","Du gibst einem Agenten eine Aufgabe zur Preisabfrage: „Wenn die ID leer ist, melde einen Fehler, bevor du auf den Speicher zugreifst.“"),"</p><div class='columns'>",
+  article(text(de,"Less code to read","Weniger Code einlesen"),text(de,"<code>ai ctx</code> gives the agent the <code>quote</code> function and its tests. For the billing function it calls, the agent sees the input and return types. It can request the full calculation if needed.","Mit <code>ai ctx</code> bekommt die KI die Funktion <code>quote</code> und ihre Tests. Von der Preisberechnung sieht sie zunächst nur die Eingabe- und Rückgabetypen. Bei Bedarf kann sie den Code nachladen.")),
+  article(text(de,"External calls in sight","Externe Zugriffe erkennen"),text(de,"The <code>~load</code> in the signature tells the agent that <code>quote</code> can read from storage. If an edit adds an undeclared external call or returns the wrong type, <code>ai check</code> flags it.","An <code>~load</code> erkennt die KI schon in der Signatur, dass <code>quote</code> Daten lesen kann. Fügt sie einen nicht deklarierten externen Aufruf hinzu oder liefert den falschen Typ zurück, meldet <code>ai check</code> den Fehler.")),
+  article(text(de,"A test for the change","Die Änderung prüfen"),text(de,"The agent adds a test beside the function. It specifies the expected error and zero external calls. If the code still calls <code>load</code> for an empty ID, <code>ai test</code> fails, even if the error is correct.","Die KI ergänzt direkt an der Funktion einen Test. Er erwartet die Fehlermeldung und keinen externen Aufruf. Ruft der Code bei leerer ID trotzdem <code>load</code> auf, schlägt <code>ai test</code> fehl, selbst wenn die Fehlermeldung stimmt.")),
+  "</div><div class='context'><div><h3>",text(de,"How much context does that save?","Wie viel Kontext spart das?"),"</h3>",
+  "<p>",text(de,"In this example, the model needs 129 tokens of code for the edit. All six functions in compact form take 472. Add the same language primer to both and the total falls from 1,094 to 751 tokens, a 31% saving.","In diesem Beispiel braucht die KI für die Änderung 129 Tokens an Code. Alle sechs Funktionen in kompakter Form belegen 472. Rechnet man jeweils die Kurzreferenz zur Sprache dazu, sinkt der Bedarf von 1.094 auf 751 Tokens. Das spart 31 %."),"</p>",
+  "<a href='",repo(),"/blob/v",version(),"/docs/ai-workflow.md'>",text(de,"Try the task","Aufgabe ausprobieren"),"</a> · <a href='",repo(),"/blob/v",version(),"/docs/benchmarks.md'>",text(de,"Measurement details","Messmethode"),"</a></div>",
+  "<div class='tokens'><code>ai ctx examples store::quote</code><p>",text(de,"All six functions","Alle sechs Funktionen")," <b>472</b></p><p><code>store::quote</code> <b>129</b></p></div></div></section>",
+  "<section id='start' class='info quick'><div><h2>",text(de,"Quickstart","Schnellstart"),"<span>.</span></h2>",
   "<p><a href='",starter(),"'>",text(de,"Download the starter (ZIP)","Starterprojekt herunterladen (ZIP)"),"</a>",
   text(de," and unzip it. With Python 3.10 or later, run these commands to start your first page at localhost:8080. PHP is optional."," und entpacken. Starte deine erste Seite mit Python ab 3.10 unter localhost:8080. PHP ist optional."),"</p>",
   "<a href='/assets/reference.txt' download='CORE.txt'>",text(de,"Download the AI reference","Kurzreferenz für Modelle herunterladen")," ",icon("M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"),"</a></div>",
