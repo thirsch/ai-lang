@@ -83,7 +83,7 @@ class GenericRecords(unittest.TestCase):
             with tempfile.TemporaryDirectory() as temp:
                 path = Path(temp, "app.php")
                 path.write_text(transpile(program, cli=True))
-                self.assertEqual(subprocess.check_output([PHP, path, "test"]), b"5 tests passed\n")
+                self.assertEqual(subprocess.check_output([PHP, path, "test"], text=True), "5 tests passed\n")
 
     def test_distinct_instances_and_context(self):
         project = Project([
@@ -102,7 +102,7 @@ class GenericRecords(unittest.TestCase):
             with tempfile.TemporaryDirectory() as tmp:
                 path = Path(tmp) / "app.php"
                 path.write_text(transpile(p, cli=True))
-                self.assertEqual(subprocess.check_output([PHP, path, "test"]), b"1 tests passed\n")
+                self.assertEqual(subprocess.check_output([PHP, path, "test"], text=True), "1 tests passed\n")
 
     def test_invalid_instantiations(self):
         for source in ("Box[T,T]{x:T};", "Box[I]{x:I};", "Box[T]{x:T};Bad=Box[I,S];",
@@ -152,7 +152,7 @@ class Packages(unittest.TestCase):
         self.cli("vendor", "build/src", fail=True)
         if PHP:
             self.assertEqual(subprocess.check_output([PHP, ROOT / "jit/cli.php", "run", "build/src",
-                                                      "build/cache", "main::main"], cwd=self.app), b"8\n")
+                                                      "build/cache", "main::main"], cwd=self.app, text=True), "8\n")
         source.write_text(source.read_text() + "\n// changed")
         self.assertIn("dependencies changed", self.cli("run", fail=True))
         self.cli("lock")
@@ -287,7 +287,16 @@ class Native(unittest.TestCase):
                     self.assertEqual(response.read(), b"")
                     client.request("POST", "/", body=b"\xff")
                     self.assertEqual(client.getresponse().status, 400)
-                self.assertEqual(request(port, "/", "a" * 1048577)[0], 413)
+                limit = 1 << 20
+                self.assertEqual(request(port, "/check", "a" * limit)[0], 200)
+                # Let the server reject the declared length before sending a body.
+                # Otherwise an early 413 can race with the client's socket write.
+                with closing(http.client.HTTPConnection("127.0.0.1", port, timeout=10)) as client:
+                    client.request("POST", "/", headers={"Content-Length": str(limit + 1),
+                                                        "Expect": "100-continue"})
+                    response = client.getresponse()
+                    self.assertEqual(response.status, 413)
+                    self.assertEqual(json.loads(response.read()), {"error": "body too large"})
 
     def test_sqlite_http_interoperability(self):
         probe = subprocess.run([native_build.go_tool(), "list", "-mod=readonly", "-deps", "modernc.org/sqlite"],
