@@ -74,8 +74,8 @@ frontend uses Python. The [offline SDK](sdk.md) supplies both toolchains.
 ```
 
 Local validation covered Linux x86-64 directly and Linux ARM64 via QEMU.
-Windows and macOS binaries were cross-compiled. Native platform CI jobs
-are configured separately.
+The [platform workflow](../.github/workflows/ci.yml) builds and executes
+programs, the VM and the offline SDK on each of the five target platforms.
 
 For pure integer arithmetic in `map`, `keep` and `fold`, the compiler can
 generate a loop with checked 64-bit operations and inline one level of

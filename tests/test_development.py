@@ -420,7 +420,10 @@ class Native(unittest.TestCase):
             self.assertEqual(json.loads(execute("[1]", trace, True)), str(2**63))
             for args, steps in [("[true]", trace), ("[2]", trace), ("[1]", []), ("[1]", trace * 2)]:
                 execute(args, steps, False)
-            out.write_text("unrelated file")
+            # Use a separate fixture: a just-exited executable can still be
+            # mapped by the OS, which may reject opening it for writing.
+            unrelated = Path(tmp, "unrelated")
+            unrelated.write_text("unrelated file")
             with self.assertRaisesRegex(ValueError, "refusing to overwrite"):
-                native_build.build_native(program, "app::f", out)
-            self.assertEqual(out.read_text(), "unrelated file")
+                native_build.build_native(program, "app::f", unrelated)
+            self.assertEqual(unrelated.read_text(), "unrelated file")

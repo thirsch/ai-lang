@@ -19,11 +19,15 @@ optional, including the incremental compiler for shared hosting.
 - [Benchmarks](benchmarks.md) for process latency, throughput, memory
   and integer pipeline allocations.
 
-## Before a public release
+## Platform checks and release status
 
-Linux x86-64 was tested locally. Linux ARM64 application and VM binaries
-were exercised under QEMU. Windows x86-64 and macOS x86-64/ARM64 builds
-were cross-compiled. Confirm execution on target hardware and check the
-platform CI results. Review third-party notices, platform compatibility
-and release checksums before distributing SDKs. The current public
-release is 0.3.0; these changes are in the development checkout.
+The [CI workflow](../.github/workflows/ci.yml) runs on Linux x86-64 and
+ARM64, Windows x86-64, and macOS on Intel and Apple Silicon. Each target
+runs the language tests on all four execution paths, exercises the package
+manager and HTTP/SQLite host, and builds and tests a relocated offline SDK.
+The benchmark jobs check the computed results. Their timings depend on
+runner load and have no pass/fail threshold.
+
+Before distributing SDKs, check the results for the exact release commit,
+review third-party notices and verify the release checksums. The current
+public release is 0.3.0; these changes are in the development checkout.
