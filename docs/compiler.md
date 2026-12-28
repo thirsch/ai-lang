@@ -154,7 +154,8 @@ Linux. The smoke test runs the binary outside the checkout with a restricted
 `PATH`. For `--native`, `--native-vm` and `build-vm`, the standalone CLI
 needs Go on `PATH` or the adjacent SDK toolchain. Build on a compatible OS
 and CPU. Linux binaries depend on the host
-libc. The binary is for local evaluation; check third-party license and
+libc. The Windows CLI needs the Microsoft Visual C++ v14 x64 runtime.
+The binary is for local evaluation; check third-party license and
 distribution requirements before redistributing it.
 
 To package the CLI, native VM, Go toolchain and SQLite dependencies, run

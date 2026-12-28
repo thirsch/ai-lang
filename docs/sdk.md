@@ -7,6 +7,11 @@ Choose the ZIP matching your **build machine** from the
 `SHA256SUMS` with `sha256sum`, `shasum -a 256` or PowerShell `Get-FileHash`.
 The binaries are unsigned and the macOS packages are not notarized.
 
+On Windows, install the [Microsoft Visual C++ v14 x64 runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist)
+if missing before going offline. The CLI uses the system runtime.
+See `licenses/Python.txt` for terms covering the Microsoft code linked
+into the Windows Python distribution.
+
 Extract the entire archive with a tool that preserves executable bits.
 Keep `ai`, `go/` and `vendor/` together. The CLI includes CPython and Lark.
 It uses the adjacent Go toolchain and pinned SQLite sources when compiling

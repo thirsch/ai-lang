@@ -14,20 +14,8 @@ def build():
     out = ROOT / "dist/standalone"
     work = ROOT / "build/standalone"
     work.mkdir(parents=True, exist_ok=True)
-    command = [
-        sys.executable, "-m", "PyInstaller", "--onefile", "--noconfirm",
-        "--log-level", "WARN", "--name", "ai", "--distpath", str(out),
-        "--workpath", str(work), "--specpath", str(work),
-        "--copy-metadata", "lark",
-        "--exclude-module", "readline",
-    ]
-    for path in ("ai.lark", "VERSION", "LICENSE", "stdlib/http.php", "stdlib/server.ai",
-                 "stdlib/packages/stats/ai.json", "stdlib/packages/stats/stats.ai",
-                 "stdlib/packages/text/ai.json", "stdlib/packages/text/text.ai",
-                 "native/http.go", "native/sqlite.go", "native/vm.go", "native/go.mod", "native/go.sum",
-                 "native/runtime.go", "runtime.php", "vm.py", "interpreter.py", "decimal_value.py"):
-        command.extend(["--add-data", f"{ROOT / path}{os.pathsep}{Path(path).parent}"])
-    subprocess.run([*command, str(ROOT / "ai.py")], check=True, cwd=ROOT)
+    subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--log-level", "WARN",
+                    "--distpath", out, "--workpath", work, ROOT / "tools/ai.spec"], check=True, cwd=ROOT)
     binary = out / ("ai.exe" if os.name == "nt" else "ai")
     with tempfile.TemporaryDirectory() as temp:
         env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "VIRTUAL_ENV"))}

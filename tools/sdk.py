@@ -29,7 +29,9 @@ def include_notices(sdk, binary):
         source = next(p for p in importlib.metadata.files(dist) if p.as_posix().endswith("/licenses/" + filename))
         shutil.copyfile(source.locate(), notices / (dist + ".txt"))
     binaries = sorted(name for name, entry in CArchiveReader(str(binary)).toc.items() if entry[-1] == "b")
-    if not binaries or any("readline" in name.lower() for name in binaries):
+    system_libs = ("api-ms-win-", "ucrtbase.", "vcruntime", "msvcp")
+    if not binaries or any("readline" in name.lower() or Path(name).name.lower().startswith(system_libs)
+                           for name in binaries):
         raise RuntimeError("Review the CLI library inventory before shipping")
     (notices / "components.txt").write_text(
         "\n".join(versions + ["", "Bundled CLI binaries:"] + binaries) + "\n", encoding="utf-8")
