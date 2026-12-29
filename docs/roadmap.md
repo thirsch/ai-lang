@@ -1,4 +1,23 @@
-# Release scope: 0.6.0
+# Release roadmap
+
+## Released: 0.7.0 — TOON and agent token costs
+
+Reduce the tokens an agent spends receiving structured compiler results.
+Keep existing CLI defaults and the JSON Lines protocol compatible with 0.6.0.
+
+| Area | Acceptance check |
+|---|---|
+| Token-Oriented Object Notation (TOON) | Add opt-in `--format toon` to `ai ctx`, `ai impact`, `ai lint`, `ai test` and `ai agent`. Preserve complete source, diagnostics, request IDs and ordered replay data. |
+| Automatic selection | With `--format auto`, choose the lowest-cost lossless representation per response from compact JSON, grouped JSON and TOON. Count format identifiers, schema and framing in the selected encoding. Label UTF-8 byte counts separately from exact token counts. |
+| Interoperability | Document how clients identify and decode each response, including multiline TOON in a stream. Verify round trips for Unicode, quoted strings, nested data, empty collections and large integers. |
+| Measurement | Reproduce token counts on identical lint findings, impact reports, test results and function contexts. Include cases where JSON wins and report encoding time. |
+| Standard library | Read and write canonical text and integer arrays in `std:toon` using fixtures shared with the CLI codec. |
+
+[Protocol and examples](ai-workflow.md#response-formats-070) ·
+[Measurements](benchmarks.md#response-costs-in-070) ·
+[Application data](packages.md) · [Regression tests](../tests/test_toon.py)
+
+## Released: 0.6.0
 
 Optimize the cost of a verified change by an AI agent. Keep language draft
 0.3, bytecode format 1, offline builds and both optional PHP paths. Defer

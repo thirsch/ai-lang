@@ -1,0 +1,89 @@
+@toon;
+
+// Recognize numeric-looking strings, including leading zeroes and signed exponents.
+numeric(s:S):B={
+  state=fold(range(len(s)),"start",p,i:{
+    c=slice(s,i,1);
+    has(["+","-"],c)&&p=="start"=>"sign";
+    has(["+","-"],c)&&p=="exp"=>"expSign";
+    c=="."&&p=="int"=>"dot";
+    has(["e","E"],c)&&has(["int","fraction"],p)=>"exp";
+    !has(["0","1","2","3","4","5","6","7","8","9"],c)=>"invalid";
+    has(["start","sign","int"],p)=>"int";
+    has(["dot","fraction"],p)=>"fraction";
+    has(["exp","expSign","power"],p)=>"power";
+    "invalid"
+  });
+  has(["int","fraction","power"],state)
+};
+#numeric("+05.2e-6")=true;
+#numeric("5e")=false;
+
+escape(c:S):S={
+  token=json(c);
+  token=="\"\\b\""=>"\\u0008";
+  token=="\"\\f\""=>"\\u000c";
+  slice(token,1,len(token)-2)
+};
+#escape("\"")="\\\"";
+
+cell(s:S):S={
+  special=has(["","true","false","null"],s)||has([" ","#","-"],slice(s,0,1))||slice(s,len(s)-1,1)==" ";
+  chars=map(range(len(s)),i:slice(s,i,1));
+  special||numeric(s)||fold(chars,false,quote,c:quote||has([",",":","[","]","{","}"],c)||len(json(c))>3)
+    =>"\""++join(map(chars,ch:escape(ch)),"")++"\"";
+  s
+};
+#cell("a,b")="\"a,b\"";
+#cell("🌐")="🌐";
+
+array(tokens:[S]):S={len(tokens)==0=>"[]";"["++str(len(tokens))++"]: "++join(tokens,",")};
+#array([])="[]";
+
+encode(values:[S]):S=array(map(values,s:cell(s)));
+#encode(["🌐","05","a,b","x\n",""])="[5]: 🌐,\"05\",\"a,b\",\"x\\n\",\"\"";
+
+encodeInts(values:[I]):S=array(map(values,n:str(n)));
+#encodeInts([1,-3,100000000000000000000])="[3]: 1,-3,100000000000000000000";
+
+Scan{start:I,quoted:B,escaped:B,parts:[S]};
+tokens(source:S):[S]?={
+  source=="[]"=>some([]);
+  n=len(source);
+  end=fold(range(n),n,pos,i:{pos==n&&slice(source,i,3)=="]: "=>i;pos});
+  end==n=>none();
+  initial=Scan{start:end+3,quoted:false,escaped:false,parts:[]};
+  result=fold(range(n),initial,r,i:{
+    i<r.start=>r;
+    c=slice(source,i,1);
+    r.escaped=>r.{escaped:false};
+    r.quoted&&c=="\\"=>r.{escaped:true};
+    c=="\""=>r.{quoted:!r.quoted};
+    !r.quoted&&c==","=>r.{start:i+1,parts:r.parts++[slice(source,r.start,i-r.start)]};
+    r
+  });
+  parts=result.parts++[slice(source,result.start,n-result.start)];
+  result.quoted||array(parts)!=source=>none();
+  some(parts)
+};
+#tokens("[2]: a,\"b,c\"")=some(["a","\"b,c\""]);
+#tokens("[2]: a")=none();
+
+decode(source:S):[S]?={
+  values=map(tokens(source)?,s:{slice(s,0,1)=="\""=>parse(S,s)?;s});
+  encode(values)!=source=>none();
+  some(values)
+};
+#decode("[]")=some([]);
+#decode("[3]: \"true\",\"a,b\",\"x\\\"y\"")=some(["true","a,b","x\"y"]);
+#decode("[1]: 3")=none();
+#decode("[1]: \"unterminated")=none();
+
+decodeInts(source:S):[I]?={
+  // Use the decimal-string form of I so JSON hosts never round large numbers.
+  values=map(tokens(source)?,s:parse(I,json(s))?);
+  encodeInts(values)!=source=>none();
+  some(values)
+};
+#decodeInts("[3]: 1,-3,100000000000000000000")=some([1,-3,100000000000000000000]);
+#decodeInts("[1]: \"1\"")=none();

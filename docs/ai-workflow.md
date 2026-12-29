@@ -96,10 +96,55 @@ to tests. `--limit` defaults to 1,000,000 VM instructions per example.
 Use trusted projects only: instruction limits do not bound memory, runtime
 of individual builtins or parser work.
 
+## Response formats (0.7.0)
+
+```sh
+./ai ctx examples store::quote --format toon
+./ai impact examples store::quote --format auto
+./ai lint . --format auto
+./ai test examples --affected store::quote --format toon
+./ai agent examples --format auto <<'JSON'
+{"id":1,"op":"lint"}
+{"id":2,"op":"test"}
+JSON
+```
+
+Omit `--format` to keep the existing output. `--json` still works. Use
+`--format json` for compact UTF-8 JSON, `toon` for [TOON 4.4](https://github.com/toon-format/spec/blob/v4.4.0/SPEC.md)
+or `auto` to minimize each complete reply, including schema, escaping and
+the final LF. Ties prefer compact JSON, then grouped JSON, then TOON.
+The default metric is UTF-8 **bytes**. To minimize **tokens**, install the
+optional tokenizer below and pass `--format auto --encoding o200k_base`.
+Missing tokenizer support produces an error. For CLI `ctx`, this encoding
+also controls the context budget. For `agent`, set the budget encoding
+in the `ctx` request independently of the worker's response encoding.
+
+Decode success and failure replies the same way:
+
+1. A standalone TOON document begins with `ok:`. Other standalone replies
+   start with `{`. The worker always consumes and produces one JSON object
+   per LF-delimited line. For `{"toon":"..."}`, parse the JSON string as
+   one TOON document (comma delimiter, two-space indentation).
+2. A JSON object containing `ok` is already the response.
+3. For `{"grouped":{...},"data":{...}}`, start with `data`. Each `grouped`
+   entry maps a top-level array name to `[constants,columns]`. Replace
+   each row with the constants plus the column names paired with its
+   values in order. For example, `[{"kind":"gap"},["symbol","line"]]`
+   and `["app::run",3]` reconstruct `{"kind":"gap","symbol":"app::run","line":3}`.
+   Array order is preserved. `grouped` can be empty.
+
+The decoded object includes any request `id`. Use a large-integer-aware
+reader. The Python helper `agent_format.decode` accepts all three forms
+from the CLI and worker. `toon.loads` reads the canonical subset emitted
+by the CLI; it checks the spelling by re-encoding. It uses Python integers
+and binary64 fractional numbers. For application lists, use `ai add std:toon`
+and `toon::encode` / `toon::decode` for `[S]` or `toon::encodeInts` /
+`toon::decodeInts` for `[I]`. These functions use a single document without LF.
+
 ## Context costs
 
 `--budget` applies to the complete `context` string, including newlines.
-Reserve space separately for `CORE.txt`, instructions and JSON framing.
+Reserve space separately for `CORE.txt`, instructions and response framing.
 `utf8` counts bytes offline, a conservative upper bound for byte-level BPE.
 For exact `o200k_base` counts in a source checkout, install
 `tiktoken==0.14.0` and specify `--encoding o200k_base` (worker: `"encoding":"o200k_base"`).

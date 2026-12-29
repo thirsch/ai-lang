@@ -6,8 +6,14 @@ examples. Ask the tools for more context when you need it.
 
 [Try it in your browser](https://ai-lang.thirsch.de/) · [Downloads](https://github.com/thirsch/ai-lang/releases/latest) · [Language reference](SPEC.md) · [Deutsch](README.de.md)
 
-**Version 0.6.0** lets an agent [verify edits in memory](docs/ai-workflow.md),
-trace dependencies, select tests and reuse bytecode. Try the
+**New in 0.7.0:** `./ai lint . --format auto` compares compact JSON, grouped
+JSON and TOON for each reply. It minimizes UTF-8 bytes offline or counts
+tokens with `--encoding o200k_base` and the optional tokenizer.
+See [response formats](docs/ai-workflow.md#response-formats-070) and
+[measurements](docs/benchmarks.md#response-costs-in-070).
+
+Agents can [verify edits in memory](docs/ai-workflow.md), trace
+dependencies, select tests and reuse bytecode. Try the
 [inventory API](samples/inventory/) and the [scripted comparison](docs/benchmarks.md)
 with Python, JavaScript and Go.
 The [offline SDK](docs/sdk.md) includes the CLI, native VM and compiler toolchain.
@@ -171,7 +177,7 @@ The [card table](demo/table.ai) is a separate local SQLite example.
 | [Optional PHP runtime](jit/README.md) | Parses, checks and compiles changed modules on demand using PHP alone. |
 
 The language is defined by the [grammar](ai.lark) and [specification](SPEC.md).
-The **0.6.0 tools** implement the **0.3 language draft**.
+The **0.7.0 tools** implement the **0.3 language draft**.
 The Python VM and [native VM](native/vm.go) read the same bytecode.
 The native VM shares its runtime with ahead-of-time compiled programs.
 See [development status](docs/roadmap.md) and [release notes](CHANGELOG.md).

@@ -5,6 +5,19 @@ import json
 from functools import cached_property
 
 
+def cost_function(encoding):
+    if encoding == "utf8":
+        return lambda text: len(text.encode("utf-8"))
+    if encoding == "o200k_base":
+        try:
+            import tiktoken
+            tokenizer = tiktoken.get_encoding(encoding)
+        except (ImportError, ValueError, OSError) as exc:
+            raise ValueError("o200k_base requires the optional tiktoken package and its vocabulary") from exc
+        return lambda text: len(tokenizer.encode_ordinary(text))
+    raise ValueError("expected utf8 or o200k_base encoding")
+
+
 def digest(value):
     return hashlib.sha256(json.dumps(value, separators=(",", ":"), sort_keys=True).encode()).hexdigest()
 
@@ -120,20 +133,7 @@ class Analysis:
         chosen = require_targets(self.project, targets)
         if budget is not None and (type(budget) is not int or budget < 1):
             raise ValueError("budget must be a positive integer")
-        if encoding == "utf8":
-            def measure(text):
-                return len(text.encode("utf-8"))
-        elif encoding == "o200k_base":
-            try:
-                import tiktoken
-                tokenizer = tiktoken.get_encoding(encoding)
-            except (ImportError, ValueError, OSError) as exc:
-                raise ValueError("o200k_base requires the optional tiktoken package and its vocabulary") from exc
-
-            def measure(text):
-                return len(tokenizer.encode_ordinary(text))
-        else:
-            raise ValueError("expected utf8 or o200k_base encoding")
+        measure = cost_function(encoding)
         text = self.project.context(chosen)
         used = measure(text)
         if budget is not None and used > budget:

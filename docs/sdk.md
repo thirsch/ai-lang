@@ -43,9 +43,11 @@ Visit `http://127.0.0.1:8080/table`. The host listens on loopback.
 Stop it with Ctrl+C.
 
 Run `./ai debug hello` and enter `locals`, then `continue`. Use `./ai lsp`
-as a stdio language server in your editor. The 0.6.0 SDK includes eleven
+as a stdio language server in your editor. The 0.7.0 SDK includes twelve
 libraries for offline use. `./ai agent hello` reads one JSON request per
 line. Try `{"op":"ctx","targets":["main::main"],"budget":256}`.
+Use `./ai test hello --format toon` for TOON or `--format auto` to minimize
+UTF-8 bytes. The SDK runs offline; exact token counting requires the source CLI.
 See the [tooling guide](https://github.com/thirsch/ai-lang/blob/main/docs/tooling.md).
 
 Use trusted projects only. The compiler and runtime have no sandbox.

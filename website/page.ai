@@ -4,7 +4,7 @@ text(de:B,english:S,german:S):S={de=>german;english};
 icon(path:S):S="<svg width='19' height='19' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='"++path++"'/></svg>";
 brand():S="<a class='brand' href='/'><img src='/assets/logo.svg' width='38' height='38' alt=''>ai-lang</a>";
 repo():S="https://github.com/thirsch/ai-lang";
-version():S="0.6.0";
+version():S="0.7.0";
 starter():S=repo()++"/releases/download/v"++version()++"/ai-lang-"++version()++"-starter.zip";
 
 header(de:B):S=join([
@@ -62,9 +62,9 @@ details(de:B):S=join([
   "<a href='",repo(),"/blob/v",version(),"/docs/ai-workflow.md'>",text(de,"Try the task","Aufgabe ausprobieren"),"</a> · <a href='",repo(),"/blob/v",version(),"/docs/benchmarks.md'>",text(de,"Measurement details","Messmethode"),"</a></div>",
   "<div class='tokens'><code>ai ctx examples store::quote</code><p>",text(de,"All six functions","Alle sechs Funktionen")," <b>472</b></p><p><code>store::quote</code> <b>129</b></p></div></div></section>",
   "<section class='info quick' id='agent'><div><h2>",text(de,"Test a change","Änderung testen"),"<span>.</span></h2>",
-  "<p>",text(de,"Run these commands in the examples ZIP. <code>ai impact</code> traces callers across modules. Use <code>ai agent</code> to send repeated changes as JSON lines and reuse compiled functions.","Führe diese Befehle im entpackten Beispielprojekt aus. <code>ai impact</code> verfolgt Aufrufe über Modulgrenzen hinweg. Über <code>ai agent</code> kann die KI weitere Änderungen als JSON-Zeilen senden und kompilierte Funktionen wiederverwenden."),"</p>",
+  "<p>",text(de,"Run these commands in the examples ZIP. <code>ai impact</code> traces callers across modules. With <code>--format auto</code>, the CLI compares compact JSON, grouped JSON and TOON for each reply. It counts UTF-8 bytes offline or tokens with the optional tokenizer.","Führe diese Befehle im entpackten Beispielprojekt aus. <code>ai impact</code> verfolgt Aufrufe über Modulgrenzen hinweg. Mit <code>--format auto</code> vergleicht die CLI für jede Antwort kompaktes JSON, gruppiertes JSON und TOON. Sie zählt offline UTF-8-Bytes oder mit dem optionalen Tokenizer die Tokens."),"</p>",
   "<a href='",repo(),"/blob/v",version(),"/docs/ai-workflow",text(de,"",".de"),".md'>",text(de,"Verify an edit","Änderung prüfen"),"</a></div>",
-  "<pre><code>./ai ctx examples store::quote --budget 350 --json\n./ai impact examples store::quote\n./ai test examples --affected store::quote --json</code></pre></section>",
+  "<pre><code>./ai ctx examples store::quote --budget 350 --json\n./ai impact examples store::quote --format toon\n./ai test examples --affected store::quote --format auto</code></pre></section>",
   "<section id='start' class='info quick'><div><h2>",text(de,"Quickstart","Schnellstart"),"<span>.</span></h2>",
   "<p><a href='",starter(),"'>",text(de,"Download the starter (ZIP)","Starterprojekt herunterladen (ZIP)"),"</a>",
   text(de," and unzip it. With Python 3.10 or later, run these commands to start your first page at localhost:8080. PHP is optional."," und entpacken. Starte deine erste Seite mit Python ab 3.10 unter localhost:8080. PHP ist optional."),"</p>",

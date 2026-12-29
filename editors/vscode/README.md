@@ -1,6 +1,6 @@
 # ai-lang for VS Code
 
-Open a trusted local project folder. Install the 0.6.0 CLI on your
+Open a trusted local project folder. Install the 0.7.0 CLI on your
 PATH or set `ai-lang.executable` to its absolute path in your user settings.
 Use **Extensions → Install from VSIX** for the locally built package.
 Other editors can start `ai lsp` over stdio. The VS Code extension

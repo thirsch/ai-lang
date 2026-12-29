@@ -2,10 +2,16 @@
 
 [English](README.md) · [Downloads](https://github.com/thirsch/ai-lang/releases/latest) · [Projektseite](https://ai-lang.thirsch.de/de)
 
-**Neu in 0.6.0:** Ein Agent kann eine Funktion mit einem Kontextbudget laden,
+**Neu in 0.7.0:** `./ai lint . --format auto` vergleicht kompaktes JSON,
+gruppiertes JSON und TOON für jede Antwort. Die CLI minimiert offline die
+UTF-8-Bytes und mit `--encoding o200k_base` und optionalem Tokenizer die
+Tokenzahl. Der [Leitfaden](docs/ai-workflow.de.md#antwortformate-ab-070)
+erklärt die Formate und zeigt, wie ein Agent sie einliest.
+
+Ein Agent kann eine Funktion mit einem Kontextbudget laden,
 Änderungen im Speicher prüfen und gezielt die betroffenen Tests ausführen.
 Der [Leitfaden](docs/ai-workflow.de.md) zeigt den Ablauf mit `ai agent`.
-Hinzu kommen sechs Bibliotheken und eine [Lagerverwaltung](samples/inventory/).
+`std:toon` verarbeitet Listen aus Texten oder ganzen Zahlen.
 
 Der [Sprachserver](docs/tooling.md) liefert Editoren
 Diagnosen, Definitionen und den Kontext einzelner Funktionen. Der Debugger
@@ -55,7 +61,7 @@ Mit `./ai build demo table::handle --native --http -o build/table` und
 beim ersten Mal die festgelegten Module. Das [Offline-SDK](docs/sdk.md)
 enthält die Werkzeuge und Abhängigkeiten.
 
-**ai-lang 0.6.0 · Experimentelle Programmiersprache für KI-Agenten.**
+**ai-lang 0.7.0 · Experimentelle Programmiersprache für KI-Agenten.**
 Jede Funktion hat eine vollständige Signatur und kann eigene Testfälle tragen.
 Ein Modell kann gezielt eine Funktion laden und die Implementierungen ihrer
 Abhängigkeiten zunächst auslassen.

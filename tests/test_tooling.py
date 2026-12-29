@@ -193,7 +193,7 @@ class Catalog(unittest.TestCase):
             entries = registry.index(catalog)
             self.assertEqual(set(entries), {name + "@0.1.0" for name in
                                            ("math", "lists", "dates", "orders", "stats", "text", "inventory",
-                                            "validation", "time", "json", "csv", "files", "http")})
+                                            "validation", "time", "json", "csv", "files", "http", "toon")})
             app = base / "consumer"
             app.mkdir()
             packages.init(app)
@@ -205,4 +205,4 @@ class Catalog(unittest.TestCase):
             self.assertEqual((app / "ai.lock").read_bytes(), lock)
             shutil.rmtree(catalog)
             program = check(Program(Project(packages.sources(app))))
-            self.assertEqual(interpreter.test(program), 118)
+            self.assertEqual(interpreter.test(program), 134)

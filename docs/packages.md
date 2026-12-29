@@ -26,6 +26,7 @@ The SDK also includes:
 | [`std:dates`](../stdlib/packages/dates/dates.ai) | Gregorian `Date{year,month,day}`, `leap`, `days`, `valid` and `next`. Dates start at year 1. No clock or time zone access. |
 | [`std:csv`](../stdlib/packages/csv/csv.ai) | `encode` and `decode` one comma-separated record. Quoted cells may contain line breaks. The empty record represents one empty field. |
 | [`std:json`](../stdlib/packages/json/json.ai) | Parse string or integer dictionaries, get a string field, encode and decode lines of string dictionaries. |
+| [`std:toon`](../stdlib/packages/toon/toon.ai) | Read and write canonical TOON 4.4 root arrays: `encode` / `decode` for `[S]`, `encodeInts` / `decodeInts` for `[I]`. |
 | [`std:time`](../stdlib/packages/time/time.ai) | UTC clock fields from Unix seconds, seconds since midnight and expiry checks. `server::now()` supplies milliseconds. |
 | [`std:validation`](../stdlib/packages/validation/validation.ai) | Required text, inclusive bounds and generic membership returning typed results. |
 | [`std:files`](../stdlib/packages/files/files.ai) | Copy text or read paths in order using explicit `read` and `write` ports. |
@@ -37,10 +38,22 @@ them. The CLI grants no ambient file or network access to these functions.
 `std:` packages resolve offline. Use a concrete wrapper to call a generic
 function from JSON, for example `names(xs:[S]):[S]=lists::unique(xs);`.
 
+```sh
+./ai add std:toon --project ../report
+./ai run ../report toon::encode '[["blue","05","a,b"]]'
+./ai run ../report toon::decodeInts '["[2]: 42,-7"]'
+```
+
+The string returned by `encode` is `[3]: blue,"05","a,b"`. The CLI
+JSON-escapes it on stdout. Both readers return `none` on a type, length or
+spelling mismatch. Use the exact comma-delimited document without a final
+newline. The package handles homogeneous lists; the CLI response codec
+also handles nested structures and tables.
+
 ## Public catalog
 
 `--registry public` selects `https://ai-lang.thirsch.de/registry` explicitly.
-The 0.6.0 catalog packages the eleven libraries, [order example](../samples/orders/)
+The 0.7.0 catalog build packages the twelve libraries, [order example](../samples/orders/)
 and [inventory API](../samples/inventory/).
 Use either `std:math` or a pinned registry edition such as `math@0.1.0`
 in a project. They share the same package name.

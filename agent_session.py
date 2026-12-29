@@ -223,14 +223,23 @@ class Session:
             result = getattr(a, op)(targets)
         return dict(ok=True, revision=self.revision, **result)
 
-    def stream(self):
+    def stream(self, responses=None):
         for line in sys.stdin.buffer:
             req = None
             try:
                 req = json.loads(line.decode())
+                if responses and isinstance(req, dict) and "id" in req:
+                    # Check echoed data before a request can modify the project.
+                    json.dumps(req["id"], ensure_ascii=False, allow_nan=False).encode("utf-8")
                 reply = self.request(req)
             except (ValueError, OSError, RecursionError, OverflowError) as exc:
                 reply = self.failure(exc)
             if isinstance(req, dict) and "id" in req:
                 reply["id"] = req["id"]
-            print(json.dumps(reply, separators=(",", ":")), flush=True)
+            if responses:
+                try:
+                    responses.write(reply)
+                except (ValueError, RecursionError, OverflowError) as exc:
+                    responses.write(self.failure(exc))
+            else:
+                print(json.dumps(reply, separators=(",", ":")), flush=True)

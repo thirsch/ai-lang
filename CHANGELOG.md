@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0 — 2026-12-29
+
+- Add TOON 4.4 output and per-reply `--format auto` to `ctx`, `impact`,
+  `lint`, `test` and `agent`. Preserve CLI defaults and JSON Lines requests.
+- Compare complete messages in UTF-8 bytes or optional `o200k_base` tokens.
+  Include a Python reader and a reproducible [benchmark](docs/benchmarks.md#response-costs-in-070).
+- Bundle `std:toon` for text and integer arrays. Language draft 0.3 and
+  bytecode format 1 stay unchanged.
+
 ## 0.6.0 — 2026-12-29
 
 - Check an edit before writing. `ai edit` accepts a body or one token

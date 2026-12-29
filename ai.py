@@ -283,6 +283,15 @@ def editor_stream(root):
         print(json.dumps(report), flush=True)
 
 
+def response_options(sub, *, default, context=False):
+    mode = sub.add_mutually_exclusive_group()
+    mode.add_argument("--json", action="store_true", default=default, help="emit a JSON response")
+    mode.add_argument("--format", choices=("json", "toon", "auto"), help="structured response format")
+    sub.add_argument("--encoding", default="utf8",
+                     help="utf8 bytes (default) or o200k_base tokens for auto" +
+                          (" and context budgets" if context else ""))
+
+
 def main():
     if hasattr(sys, "set_int_max_str_digits"):
         sys.set_int_max_str_digits(0)  # I has no fixed decimal precision.
@@ -302,7 +311,10 @@ def main():
         if action == "edit":
             sub.add_argument("target", metavar="module::function")
         sub.add_argument("--write", action="store_true", help="permit verified changes to local source")
-        sub.add_argument("--json", action="store_true", default=True, help="JSON responses (default)")
+        if action == "agent":
+            response_options(sub, default=True)
+        else:
+            sub.add_argument("--json", action="store_true", default=True, help="JSON responses (default)")
         sub.add_argument("--limit", type=int, default=1000000, help="VM instructions per example")
     new = commands.add_parser("init", help="create a project with an executable example")
     new.add_argument("directory", type=Path, nargs="?", default=Path("."))
@@ -354,12 +366,12 @@ def main():
             mode.add_argument("--editor-stream", action="store_true", help="check successive editor snapshots, one JSON object per line")
         if command in ("ctx", "explain"):
             sub.add_argument("targets", nargs="+", metavar="module::function")
-        if command in ("ctx", "test", "impact", "explain", "lint", "snapshot"):
-            sub.add_argument("--json", action="store_true", default=command not in ("ctx", "test"),
-                             help="emit a JSON response")
+        if command in ("ctx", "test", "impact", "lint"):
+            response_options(sub, default=command not in ("ctx", "test"), context=command == "ctx")
+        if command in ("explain", "snapshot"):
+            sub.add_argument("--json", action="store_true", default=True, help="emit a JSON response")
         if command == "ctx":
             sub.add_argument("--budget", type=int, help="maximum context cost in the selected encoding")
-            sub.add_argument("--encoding", default="utf8", help="utf8 bytes (default) or o200k_base tokens")
             sub.add_argument("--expand", action="store_true", help="include related bodies that fit the budget")
         if command == "impact":
             sub.add_argument("targets", nargs="*", metavar="module::symbol")
@@ -402,7 +414,22 @@ def main():
         args.registry = registry.PUBLIC
     if getattr(args, "editor", False):
         args.json = True
+    responses = None
+
+    def emit(reply, *, compact=True):
+        if responses:
+            responses.write(reply)
+        else:
+            print(json.dumps(reply, separators=(",", ":") if compact else None))
+
     try:
+        if getattr(args, "format", None):
+            from agent_format import Responses
+            args.json = True
+            responses = Responses(args.format, args.encoding, args.command == "agent")
+        if (args.command != "ctx" and getattr(args, "encoding", "utf8") != "utf8"
+                and args.format != "auto"):
+            raise ValueError("--encoding requires --format auto")
         if args.command == "lsp":
             from language_server import serve_stdio
             return serve_stdio(args.source, Editor())
@@ -436,7 +463,7 @@ def main():
             from agent_session import Session
             session = Session(args.source, Editor, failure, args.limit, args.write)
             if args.command == "agent":
-                return session.stream()
+                return session.stream(responses)
             if args.command == "fix":
                 result = session.fix(args.write)
             else:
@@ -468,20 +495,20 @@ def main():
             if args.command == "ctx":
                 result = analysis.context(args.targets, args.budget, args.encoding, args.expand)
                 if args.json:
-                    print(json.dumps(dict(ok=True, revision=revision(project), **result), separators=(",", ":")))
+                    emit(dict(ok=True, revision=revision(project), **result))
                 else:
                     sys.stdout.buffer.write(result["context"].encode())
                 return
             if args.command in ("snapshot", "explain", "lint"):
                 result = analysis.explain(args.targets) if args.command == "explain" else getattr(analysis, args.command)()
-                print(json.dumps(dict(ok=True, revision=revision(project), **result), separators=(",", ":")))
+                emit(dict(ok=True, revision=revision(project), **result))
                 return
             snapshot = json.loads(args.since.read_bytes()) if args.since else None
             if args.since and snapshot is None:
                 raise ValueError("expected an ai snapshot")
             impact = analysis.impact(args.targets if args.command == "impact" else args.affected, snapshot)
             if args.command == "impact":
-                print(json.dumps(dict(ok=True, revision=revision(project), **impact), separators=(",", ":")))
+                emit(dict(ok=True, revision=revision(project), **impact))
                 return
             program = select(program, impact)
         if args.command == "debug":
@@ -508,7 +535,7 @@ def main():
             if args.command == "test":
                 summary = test_native(program, vm=args.native_vm)
                 if args.json:
-                    print(json.dumps(dict(ok=True, passed=len(program.tests), impact=impact)))
+                    emit(dict(ok=True, passed=len(program.tests), impact=impact), compact=False)
                 else:
                     print(summary)
             elif args.command == "serve":
@@ -541,7 +568,7 @@ def main():
         elif args.command == "test":
             count = test(program, compiled=compiled, limit=args.limit)
             if args.json:
-                print(json.dumps(dict(ok=True, passed=count, impact=impact)))
+                emit(dict(ok=True, passed=count, impact=impact), compact=False)
             else:
                 print(f"{count} tests passed")
         elif args.command == "run":
@@ -562,7 +589,7 @@ def main():
                 print(code, end="")
     except (ValueError, OSError, RecursionError, OverflowError) as exc:
         if getattr(args, "json", False):
-            print(json.dumps(failure(exc)))
+            emit(failure(exc), compact=False)
             cli.exit(1)
         cli.exit(1, f"ai: {exc}\n")
 

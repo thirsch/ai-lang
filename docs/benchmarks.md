@@ -22,6 +22,43 @@ Including the primer in each request changes the comparison to 751 versus
 1,094 tokens (31% saved). These are input lengths on a small example.
 The measurement does not establish accuracy, model cost or development speed.
 
+## Response costs in 0.7.0
+
+```sh
+.venv/bin/python -m tools.format_bench --encoding o200k_base
+.venv/bin/python -m tools.format_bench
+```
+
+Full CLI replies in `o200k_base` tokens, using `tiktoken==0.14.0` and
+CPython 3.14 on Linux. Each command runs once in JSON mode; the benchmark
+checks that all three representations decode to that same result. All
+counts include the final LF. The last column times `auto` rendering and
+selection with a warm tokenizer (median of five batches of 100, excluding
+CLI startup, compilation, tests and I/O).
+
+| Reply | Compact JSON | Grouped JSON | TOON | Auto, µs |
+|---|---:|---:|---:|---:|
+| `lint .` (27 findings) | 484 | **262** | 355 | 407 |
+| `impact examples store::quote` | **93** | 100 | 107 | 245 |
+| `test examples` | **13** | 20 | 13 | 47 |
+| `ctx examples store::quote` | **213** | 221 | 215 | 159 |
+
+Grouping the repeated finding kind saved 222 tokens (46%) compared with
+compact JSON. TOON saved 129 (27%). For the other three replies, grouping
+adds an empty schema. `test` ties on tokens; its TOON representation uses
+32 UTF-8 bytes versus 37 for compact JSON. The `/line` rows in the tool
+apply worker framing to the same payload: the TOON test reply grows to
+45 bytes and 16 tokens. Real worker requests may add fields such as `id`.
+The default run reports bytes. Context metadata, revision hashes and
+measurements can change with the checkout. These figures describe reply
+length, not model accuracy or total task cost.
+
+To check the encoder against the upstream working draft, clone
+[`toon-format/spec` at v4.4.0](https://github.com/toon-format/spec/tree/v4.4.0)
+outside the project and add `--spec /path/to/spec`. The tool checks all
+160 encoder fixtures and reads back the 138 cases without custom options.
+The included reader targets canonical CLI output only.
+
 ## Agent verification in 0.6.0
 
 Run `python -m tools.agent_bench --tokens` after installing the tokenizer

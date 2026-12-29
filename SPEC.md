@@ -1,6 +1,6 @@
 # ai-lang 0.3 · Language specification
 
-**Draft**, implemented by the 0.6.0 tools. [Grammar](ai.lark) defines syntax;
+**Draft**, implemented by the 0.7.0 tools. [Grammar](ai.lark) defines syntax;
 this document defines semantics. See [CORE.txt](CORE.txt) for a compact
 reference and [SPEC.de.md](SPEC.de.md) for German.
 

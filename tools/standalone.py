@@ -32,6 +32,10 @@ def build():
                                    body='"Hello, ai-lang!"'))
         if json.loads(cli("agent", ".", stdin=proposal + "\n")).get("passed") != 1:
             raise RuntimeError("standalone agent verification failed")
+        if not cli("test", ".", "--format", "toon").startswith("ok: true\npassed: 1\n"):
+            raise RuntimeError("standalone TOON response failed")
+        if "toon" not in json.loads(cli("agent", ".", "--format", "toon", stdin=proposal + "\n")):
+            raise RuntimeError("standalone TOON framing failed")
         if cli("debug", stdin="continue\n") != '"Hello, ai-lang!"':
             raise RuntimeError("standalone debugger failed")
         request = b'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}'
@@ -40,6 +44,7 @@ def build():
         if b"ai.context" not in output:
             raise RuntimeError("standalone language server failed")
         cli("add", "std:stats")
+        cli("add", "std:toon")
         cli("check")
         cli("test", "--vm")
         cli("check", ROOT)
