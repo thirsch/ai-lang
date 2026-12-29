@@ -156,19 +156,33 @@ class Compiler:
             self.emit(op, data, line)
 
 
-def compile_program(program, entry=None):
+def compile_program(program, entry=None, *, cache=None):
     """Build the reachable call graph, or all functions for a VM test run."""
     if entry is not None and (entry not in program.functions or not program.functions[entry].body):
         raise ValueError(f"unknown function {entry}")
     if entry and program.functions[entry].generics:
         raise ValueError(f"{entry}: use a concrete entry point for a generic function")
     functions = {}
+    if cache is not None:
+        if entry is not None:
+            raise ValueError("incremental compilation requires a whole program")
+        for key in cache.keys() - program.functions.keys():
+            del cache[key]
     pending = [entry] if entry is not None else sorted(program.functions)
     while pending:
         key = pending.pop()
         if key in functions:
             continue
         fn = program.functions[key]
+        if cache is not None and fn.body is not None:
+            # The editor retains body identity only under identical interfaces.
+            # A direct callee can be inlined even when the caller did not change.
+            inputs = (fn.body, *(program.functions[k].body for k in sorted(program.calls[key])))
+            previous = cache.get(key)
+            if previous and len(inputs) == len(previous[0]) and all(
+                    a is b for a, b in zip(inputs, previous[0])):
+                functions[key] = previous[1]
+                continue
         compiler = Compiler(program, fn.params)
         if fn.body is not None:
             compiler.lower(fn.body, compiler.params, tail=True)
@@ -176,6 +190,8 @@ def compile_program(program, entry=None):
             pending.extend(sorted(compiler.dependencies))
         functions[key] = dict(params=fn.params, result=fn.result, effects=sorted(fn.effects),
                               slots=compiler.slots, code=compiler.code, generics=fn.generics)
+        if cache is not None and fn.body is not None:
+            cache[key] = inputs, functions[key]
     return dict(format=FORMAT, entry=entry, functions=functions,
                 records=program.records, unions=program.unions)
 

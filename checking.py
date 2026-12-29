@@ -101,6 +101,7 @@ def check(program, *, body_cache=None):
                 checker.closed(value)
             checker.expect(expected, {}, checker.infer(call, {}))
         checker.finish()
+    program.calls = calls
     return program
 
 

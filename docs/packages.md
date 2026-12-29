@@ -17,13 +17,22 @@ The outputs are `{"some":"4.0"}` and `"ababab"`. Browse the tested
 [statistics](../stdlib/packages/stats/stats.ai) and [text](../stdlib/packages/text/text.ai)
 modules. Their sources ship with the CLI.
 
-Three more libraries ship with 0.5.0:
+The SDK also includes:
 
 | Add with `ai add` | Functions |
 |---|---|
 | [`std:lists`](../stdlib/packages/lists/lists.ai) | Generic `first`, `last`, `take`, `drop`, `flatten` and `unique` (first occurrence wins). |
 | [`std:math`](../stdlib/packages/math/math.ai) | Integer `abs`, `gcd`, `lcm`, `clamp` and `power`. Invalid bounds or negative exponents return `none`. |
 | [`std:dates`](../stdlib/packages/dates/dates.ai) | Gregorian `Date{year,month,day}`, `leap`, `days`, `valid` and `next`. Dates start at year 1. No clock or time zone access. |
+| [`std:csv`](../stdlib/packages/csv/csv.ai) | `encode` and `decode` one comma-separated record. Quoted cells may contain line breaks. The empty record represents one empty field. |
+| [`std:json`](../stdlib/packages/json/json.ai) | Parse string or integer dictionaries, get a string field, encode and decode lines of string dictionaries. |
+| [`std:time`](../stdlib/packages/time/time.ai) | UTC clock fields from Unix seconds, seconds since midnight and expiry checks. `server::now()` supplies milliseconds. |
+| [`std:validation`](../stdlib/packages/validation/validation.ai) | Required text, inclusive bounds and generic membership returning typed results. |
+| [`std:files`](../stdlib/packages/files/files.ai) | Copy text or read paths in order using explicit `read` and `write` ports. |
+| [`std:http`](../stdlib/packages/http/http.ai) | GET and JSON POST via `send`; return errors for non-2xx responses. |
+
+File and HTTP ports require replay data or an embedding host that supplies
+them. The CLI grants no ambient file or network access to these functions.
 
 `std:` packages resolve offline. Use a concrete wrapper to call a generic
 function from JSON, for example `names(xs:[S]):[S]=lists::unique(xs);`.
@@ -31,7 +40,8 @@ function from JSON, for example `names(xs:[S]):[S]=lists::unique(xs);`.
 ## Public catalog
 
 `--registry public` selects `https://ai-lang.thirsch.de/registry` explicitly.
-The site serves the five libraries and the [order example](../samples/orders/).
+The 0.6.0 catalog packages the eleven libraries, [order example](../samples/orders/)
+and [inventory API](../samples/inventory/).
 Use either `std:math` or a pinned registry edition such as `math@0.1.0`
 in a project. They share the same package name.
 

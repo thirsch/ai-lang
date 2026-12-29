@@ -1,0 +1,22 @@
+@time;
+
+Clock{hour:I,minute:I,second:I};
+
+seconds(t:Clock):I?={
+  t.hour<0||t.hour>=24||t.minute<0||t.minute>=60||t.second<0||t.second>=60=>none();
+  some(t.hour*3600+t.minute*60+t.second)
+};
+#seconds(Clock{hour:23,minute:59,second:59})=some(86399);
+#seconds(Clock{hour:0,minute:0,second:60})=none();
+
+clock(unix:I):Clock?={
+  n=mod(mod(unix,86400)?+86400,86400)?;
+  some(Clock{hour:div(n,3600)?,minute:mod(div(n,60)?,60)?,second:mod(n,60)?})
+};
+#clock(-1)=some(Clock{hour:23,minute:59,second:59});
+#clock(86400)=some(Clock{hour:0,minute:0,second:0});
+#clock(3661)=some(Clock{hour:1,minute:1,second:1});
+
+expired(now:I,start:I,ttl:I):B=ttl<=0||now>=start+ttl;
+#expired(10,8,2)=true;
+#expired(9,8,2)=false;

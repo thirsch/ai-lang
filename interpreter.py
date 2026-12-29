@@ -285,15 +285,22 @@ def cases(program, *, typed=False):
         yield (*row, [[arg.inferred for arg in call.args], call.inferred]) if typed else row
 
 
+class TestFailure(ValueError):
+    def __init__(self, name, line, message, **data):
+        super().__init__(f"{name}:{line}: {message}")
+        self.details = dict(kind="test", symbol=name, line=line, message=message, **data)
+
+
 def test(program, *, compiled=None, limit=None):
     count = 0
     for name, args, expected, steps, line, signature in cases(program, typed=True):
         try:
             actual = run(compiled if compiled is not None else program, name, args, steps,
                          limit=limit, _test_types=signature[0] if program.functions[name].generics else None)
-            if actual != expected:
-                raise ValueError(f"expected {expected!r}, got {actual!r}")
         except ValueError as exc:
-            raise ValueError(f"{name}:{line}: {exc}") from exc
+            raise TestFailure(name, line, str(exc)) from exc
+        if actual != expected:
+            raise TestFailure(name, line, f"expected {expected!r}, got {actual!r}",
+                              expected=external(expected), actual=external(actual))
         count += 1
     return count

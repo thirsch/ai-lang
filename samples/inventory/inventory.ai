@@ -1,0 +1,70 @@
+@inventory;
+
+Stock{version:I,items:Dict[I]};
+Line{sku:S,qty:I};
+Change{version:I,lines:[Line]};
+
+adjust(items:Dict[I],line:Line,sale:B):Dict[I]!S={
+  line.sku==""||line.qty<=0=>err("invalid line");
+  old=case(lookup(items,line.sku)){some(n):n,none:0};
+  qty={sale=>old-line.qty;old+line.qty};
+  qty<0=>err("insufficient stock");
+  ok(put(items,line.sku,qty))
+};
+#adjust(dict(),Line{sku:"",qty:1},false)=err("invalid line");
+#adjust(dict("A":2),Line{sku:"A",qty:3},true)=err("insufficient stock");
+#adjust(dict("A":2),Line{sku:"A",qty:3},false)=ok(dict("A":5));
+
+apply(stock:Stock,lines:[Line],sale:B):Stock!S={
+  len(lines)==0=>err("empty change");
+  items=fold(lines,stock.items,acc,line:adjust(acc,line,sale)?);
+  ok(Stock{version:stock.version+1,items:items})
+};
+#apply(Stock{version:0,items:dict()},[],false)=err("empty change");
+#apply(Stock{version:1,items:dict("A":2)},[Line{sku:"A",qty:1},Line{sku:"A",qty:2}],true)=err("insufficient stock");
+#apply(Stock{version:3,items:dict("A":4)},[Line{sku:"A",qty:2},Line{sku:"A",qty:2}],true)=ok(Stock{version:4,items:dict("A":0)});
+
+read():Stock?~server::load=case(server::load("inventory")){
+  none:some(Stock{version:0,items:dict()}),
+  some(row):some(Stock{version:row.version,items:parse(Dict[I],row.data)?})
+};
+#read()=some(Stock{version:0,items:dict()})~[server::load("inventory")=none()];
+#read()=none()~[server::load("inventory")=some(server::Entry{version:1,data:"bad"})];
+
+save(stock:Stock):server::Response~server::save={
+  !server::save("inventory",stock.version-1,json(stock.items))=>server::problem(409,"stale version");
+  server::reply(200,json(stock))
+};
+#save(Stock{version:1,items:dict("A":5)})=server::Response{status:409,body:"{\"error\":\"stale version\"}"}~[
+  server::save("inventory",0,"{\"A\":5}")=false
+];
+
+update(stock:Stock,change:Change,sale:B):server::Response~server::save={
+  stock.version!=change.version=>server::problem(409,"stale version");
+  case(apply(stock,change.lines,sale)){err(reason):server::problem(422,reason),ok(next):save(next)}
+};
+#update(Stock{version:2,items:dict()},Change{version:1,lines:[]},true)=server::Response{status:409,body:"{\"error\":\"stale version\"}"};
+
+route(req:server::Request,stock:Stock):server::Response~server::save={
+  req.method=="GET"&&req.path=="/stock"=>server::reply(200,json(stock));
+  req.method=="POST"&&has(["/receive","/orders"],req.path)=>case(parse(Change,req.body)){
+    none:server::problem(400,"invalid change"),
+    some(change):update(stock,change,req.path=="/orders")
+  };
+  server::problem(404,"unknown route")
+};
+#route(server::Request{method:"POST",path:"/orders",headers:dict(),body:"{}"},Stock{version:2,items:dict()})=
+  server::Response{status:400,body:"{\"error\":\"invalid change\"}"};
+
+handle(req:server::Request):server::Response~server::load,server::save=case(read()){
+  none:server::problem(500,"invalid stored stock"),
+  some(stock):route(req,stock)
+};
+#handle(server::Request{method:"POST",path:"/receive",headers:dict(),body:"{\"version\":0,\"lines\":[{\"sku\":\"A\",\"qty\":5}]}"})=
+  server::Response{status:200,body:"{\"version\":1,\"items\":{\"A\":5}}"}~[
+    server::load("inventory")=none(),server::save("inventory",0,"{\"A\":5}")=true
+  ];
+#handle(server::Request{method:"POST",path:"/orders",headers:dict(),body:"{\"version\":1,\"lines\":[{\"sku\":\"A\",\"qty\":6}]}"})=
+  server::Response{status:422,body:"{\"error\":\"insufficient stock\"}"}~[
+    server::load("inventory")=some(server::Entry{version:1,data:"{\"A\":5}"})
+  ];

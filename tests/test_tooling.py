@@ -63,6 +63,8 @@ class LanguageServer(unittest.TestCase):
                 change(3, body.replace("(3)", "(8)")),
                 change(2, "stale"),
                 dict(id=7, method="workspace/executeCommand", params=context),
+                dict(id=11, method="workspace/executeCommand", params=dict(command="ai.impact", arguments=["lib::cost"])),
+                dict(id=12, method="workspace/executeCommand", params=dict(command="ai.explain", arguments=["app::main"])),
                 dict(method="textDocument/didClose", params=dict(textDocument=doc)),
                 dict(id=8, method="workspace/executeCommand", params=context),
                 dict(id=9, method="unknown"),
@@ -78,6 +80,8 @@ class LanguageServer(unittest.TestCase):
             self.assertEqual([s["label"] for s in replies[5]["result"]], ["cost"])
             self.assertIn("error", replies[6])
             self.assertIn("lib::cost(8)", replies[7]["result"])
+            self.assertEqual(replies[11]["result"]["functions"], ["app::main", "lib::cost"])
+            self.assertEqual(replies[12]["result"]["symbols"]["app::main"]["calls"], ["lib::cost"])
             self.assertIn("lib::cost(3)", replies[8]["result"])
             self.assertEqual(replies[9]["error"]["code"], -32601)
             self.assertIsNone(replies[10]["result"])
@@ -188,7 +192,8 @@ class Catalog(unittest.TestCase):
             catalog = str(base / "public/registry")
             entries = registry.index(catalog)
             self.assertEqual(set(entries), {name + "@0.1.0" for name in
-                                           ("math", "lists", "dates", "orders", "stats", "text")})
+                                           ("math", "lists", "dates", "orders", "stats", "text", "inventory",
+                                            "validation", "time", "json", "csv", "files", "http")})
             app = base / "consumer"
             app.mkdir()
             packages.init(app)
@@ -200,4 +205,4 @@ class Catalog(unittest.TestCase):
             self.assertEqual((app / "ai.lock").read_bytes(), lock)
             shutil.rmtree(catalog)
             program = check(Program(Project(packages.sources(app))))
-            self.assertEqual(interpreter.test(program), 63)
+            self.assertEqual(interpreter.test(program), 118)

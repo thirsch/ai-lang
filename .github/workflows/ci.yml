@@ -40,6 +40,7 @@ jobs:
       - run: python -m pip install -r requirements.txt
       - run: node --test tests/editor.test.js
       - run: python -m tools.orders --repeat 1
+      - run: python -m tools.agent_bench --repeat 1
 
   native-platforms:
     strategy:
@@ -73,6 +74,7 @@ jobs:
       - run: python ai.py test . --native-vm
       - run: python -m unittest discover -s tests -p test_development.py -v
       - run: python -m unittest discover -s tests -p test_tooling.py -v
+      - run: python -m unittest discover -s tests -p test_agent.py -v
       - run: python -m tools.standalone
       - run: python -m tools.sdk
       - run: python -m tools.compare --allocations
@@ -109,4 +111,5 @@ jobs:
       - run: php jit/cli.php test website build/website
       - run: php jit/cli.php test stdlib/packages build/libraries
       - run: php jit/cli.php test samples/orders build/orders
+      - run: php jit/cli.php test samples/inventory build/inventory
       - run: python -m unittest discover -s tests -v

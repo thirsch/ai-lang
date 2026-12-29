@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.0 — 2026-12-29
+
+- Check an edit before writing. `ai edit` accepts a body or one token
+  replacement and optional inline tests. `ai agent` serves the same
+  checks over JSON lines and reuses typed bodies and bytecode in memory.
+- Add `ai impact`, `ai explain`, `ai snapshot`, `ai lint`, `ai fix`,
+  budgeted `ai ctx`, structured test failures and `ai test --affected`
+  or `--since`. LSP clients can request `ai.impact` and `ai.explain`.
+- Add six packages: CSV records, typed JSON, time, validation, and
+  replayable file and HTTP operations. Add a versioned SQLite inventory API.
+- Verify identical scripted order changes in four languages. Keep the
+  0.3 language draft and bytecode format 1.
+
 ## 0.5.0 — 2026-12-29
 
 - Start a stdio language server with `ai lsp`. Request signatures, definitions,

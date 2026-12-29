@@ -9,6 +9,9 @@ python3 -m venv .venv
 .venv/bin/python ai.py run hello hello::greet '["Ada"]'
 .venv/bin/python ai.py run website numbers::sum '[[12,18,12]]'
 .venv/bin/python ai.py ctx examples store::quote
+.venv/bin/python ai.py impact examples store::quote
+.venv/bin/python ai.py test examples --affected store::quote --json
+.venv/bin/python ai.py test samples/inventory --vm
 ```
 
 On Windows use `py -m venv .venv` and `.venv\Scripts\python.exe`.

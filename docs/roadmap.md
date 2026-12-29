@@ -1,4 +1,20 @@
-# Release scope: 0.5.0
+# Release scope: 0.6.0
+
+Optimize the cost of a verified change by an AI agent. Keep language draft
+0.3, bytecode format 1, offline builds and both optional PHP paths. Defer
+grammar expansion, graphical debugging and editor UI work.
+
+| Area | Acceptance check |
+|---|---|
+| Context | Bound input, preserve complete contracts and replay examples, report overflow and expand related functions deterministically. |
+| Change analysis | Trace types, variants, ports, calls and tests across modules and cycles. Compare against a saved snapshot or name explicit roots. |
+| Verification | Run affected examples with ordered replay on all four engines. Offer JSON diagnostics, test locations and coverage gaps. |
+| Editing | Validate one body plus new examples in memory. Reject stale writes, changes to contracts, dependency edits and failing tests. Repair unambiguous punctuation separately. |
+| Agent loop | Serve JSON lines, reuse checked bodies and compiled functions between requests, recover from bad input and invalidate inlined calls. |
+| Applications | Add reusable packages with executable examples and a versioned inventory API with deterministic storage replay. |
+| Measurement | Reproduce token counts and verification results for identical order changes in ai-lang, Python, JavaScript and Go. Separate scripted edits from model evaluations. |
+
+## Baseline from 0.5.0
 
 The goal is to edit, diagnose and distribute a real project with the same
 tools an agent can drive. Keep language draft 0.3 and bytecode format 1.
@@ -40,6 +56,6 @@ manager and HTTP/SQLite host, and builds and tests a relocated offline SDK.
 The benchmark jobs check the computed results. Their timings depend on
 runner load and have no pass/fail threshold.
 
-See the [release downloads](https://github.com/thirsch/ai-lang/releases/tag/v0.5.0)
+See the [release downloads](https://github.com/thirsch/ai-lang/releases/latest)
 for platform archives and SHA-256 checksums. The language and bytecode
 format are experimental. Keep source files so you can rebuild with future releases.

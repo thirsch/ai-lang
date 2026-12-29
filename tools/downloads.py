@@ -12,15 +12,12 @@ from tools.pack_jit import ROOT, application_files
 def downloads():
     common = {name: name for name in ("LICENSE", "VERSION", "CORE.txt")}
     python = {name: name for name in (
-        "ai", "ai.py", "ai.lark", "requirements.txt", "checking.py", "decimal_value.py",
+        "ai", "ai.py", "ai.lark", "agent_tools.py", "agent_session.py", "requirements.txt", "checking.py", "decimal_value.py",
         "interpreter.py", "language.py", "server_host.py", "transpiler.py", "ai_compiler.py", "vm.py",
         "packages.py", "registry.py", "debugger.py", "language_server.py", "native_build.py", "native/runtime.go",
         "native/http.go", "native/sqlite.go", "native/vm.go", "native/go.mod", "native/go.sum",
-        "stdlib/packages/stats/ai.json", "stdlib/packages/stats/stats.ai",
-        "stdlib/packages/text/ai.json", "stdlib/packages/text/text.ai",
-        "stdlib/packages/dates/ai.json", "stdlib/packages/dates/dates.ai",
-        "stdlib/packages/lists/ai.json", "stdlib/packages/lists/lists.ai",
-        "stdlib/packages/math/ai.json", "stdlib/packages/math/math.ai",
+        *(f"stdlib/packages/{name}/{file}" for name in (ROOT / "stdlib/packages.txt").read_text().split()
+          for file in ("ai.json", name + ".ai")),
         "stdlib/server.ai", "stdlib/http.php", "runtime.php", "hello/hello.ai",
     )}
     home = {"src/home.ai": "starter/src/home.ai"}
@@ -28,6 +25,8 @@ def downloads():
         "examples/bill.ai", "examples/store.ai", "examples/view.ai", "demo/table.ai",
         "website/numbers.ai", "tests/fixtures/features.ai", "samples/generics/pairs.ai",
         "samples/generics/collections.ai", "samples/orders/orders.ai", "samples/orders/ai.json",
+        "samples/inventory/inventory.ai", "samples/inventory/ai.json", "samples/inventory/README.md",
+        "docs/ai-workflow.md", "docs/ai-workflow.de.md",
     )}
     return {
         "starter": common | python | home | {"README.md": "docs/downloads/starter.md"},

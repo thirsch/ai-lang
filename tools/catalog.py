@@ -12,8 +12,9 @@ import registry
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGES = {name: ROOT / "stdlib/packages" / name
-            for name in ("stats", "text", "lists", "math", "dates")}
+            for name in (ROOT / "stdlib/packages.txt").read_text().split()}
 PACKAGES["orders"] = ROOT / "samples/orders"
+PACKAGES["inventory"] = ROOT / "samples/inventory"
 
 
 def build(output, *, quiet=False):

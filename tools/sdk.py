@@ -61,10 +61,11 @@ def smoke(sdk, suffix):
         run(ai, "build", "sample")
         if json.loads(run(sdk / ("ai-vm" + suffix), "sample/build/app.pyz")) != "Hello, ai-lang!":
             raise RuntimeError("native VM smoke test failed")
-        run(ai, "add", "std:stats", "--project", "sample")
-        for package in ("dates", "lists", "math"):
+        for package in (ROOT / "stdlib/packages.txt").read_text().split():
             run(ai, "add", "std:" + package, "--project", "sample")
         run(ai, "test", "sample", "--vm")
+        if json.loads(run(ai, "test", "sample", "--affected", "csv::decode", "--json"))["passed"] < 1:
+            raise RuntimeError("offline test selection failed")
         exe = work / ("median" + suffix)
         run(ai, "build", "sample", "stats::median", "--native", "-o", exe)
         if json.loads(run(exe, "[[3,7,5]]")) != {"some": "5.0"}:

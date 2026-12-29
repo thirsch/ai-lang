@@ -37,6 +37,9 @@ The result is the same compact source as `ai ctx examples store::quote`,
 including unsaved changes in an open `examples` project. Add `bill::total`
 as another argument to include its body. The command refuses stale context
 when the compiler reports an error. It never writes files or runs user code.
+`ai.impact` and `ai.explain` take the same list of qualified symbols and
+return structured results for the current snapshot. For budgeted context,
+in-memory proposals and targeted verification, see the [agent workflow](ai-workflow.md).
 
 ## Debug a function
 

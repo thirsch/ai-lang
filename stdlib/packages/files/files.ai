@@ -1,0 +1,16 @@
+@files;
+
+$read(path:S):S!S;
+$write(path:S,data:S):B!S;
+
+copy(source:S,dest:S):B!S~read,write={
+  source==dest=>err("same file");
+  write(dest,read(source)?)
+};
+#copy("a","a")=err("same file");
+#copy("a","b")=err("missing")~[read("a")=err("missing")];
+#copy("a","b")=ok(true)~[read("a")=ok("abc"),write("b","abc")=ok(true)];
+
+readAll(paths:[S]):[S]!S~read=ok(map(paths,path:read(path)?));
+#readAll(["a","b"])=ok(["x","y"])~[read("a")=ok("x"),read("b")=ok("y")];
+#readAll(["a","b"])=err("denied")~[read("a")=err("denied")];

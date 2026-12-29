@@ -21,7 +21,7 @@ import registry
 def parser():
     return Lark.open(
         str(Path(__file__).with_name("ai.lark")),
-        parser="lalr", lexer="basic", start=["program", "context"],
+        parser="lalr", lexer="basic", start=["program", "context", "expr", "example"],
         maybe_placeholders=False, propagate_positions=True,
     )
 
@@ -73,6 +73,9 @@ def syntax_error(source, exc):
 
 
 class Project:
+    references = staticmethod(references)
+    parser = staticmethod(parser)
+
     def __init__(self, sources, *, parse_cache=None):
         self.modules = {}
         self.sources = {}
@@ -82,7 +85,7 @@ class Project:
         # A standalone CLI checking a checkout has its own copy of the stdlib.
         # Only accept a checkout copy when it matches the bundled module exactly.
         pending = [(server if Path(str(path)).parts[-2:] == ("stdlib", "server.ai")
-                    and code == server.read_text(encoding="utf-8") else path, code)
+                    and code.replace("\r\n", "\n") == server.read_text(encoding="utf-8") else path, code)
                    for path, code in sources]
         included = any(Path(str(path)).resolve() == server for path, _ in pending)
         for filename, code in pending:
@@ -239,8 +242,8 @@ class Editor:
         self.bodies = {}
         self.sources = {}
 
-    def report(self, root, edits, *, new_files=()):
-        sources = packages.sources(root)
+    def report(self, root, edits, *, new_files=(), sources=None):
+        sources = packages.sources(root) if sources is None else list(sources)
         for path in new_files:
             if not path.is_relative_to(root) or path.suffix != ".ai":
                 raise ValueError(f"{path}: outside the project source set")
@@ -258,7 +261,7 @@ class Editor:
         bodies = {key: pair for key, pair in self.bodies.items()
                   if key.partition("::")[0] in unchanged} if self.interfaces == interfaces else {}
         reused = len(bodies)
-        check(Program(project), body_cache=bodies)
+        self.program = check(Program(project), body_cache=bodies)
         self.project = project
         self.bodies, self.interfaces, self.sources = bodies, interfaces, project.sources
         self.parsed = {source: parsed[source] for source in project.sources.values()}
@@ -266,7 +269,7 @@ class Editor:
 
 
 def failure(exc):
-    details = exc.details if isinstance(exc, Diagnostic) else dict(kind="input", message=str(exc))
+    details = getattr(exc, "details", dict(kind="input", message=str(exc)))
     return dict(ok=False, diagnostics=[details])
 
 
@@ -289,6 +292,18 @@ def main():
     commands = cli.add_subparsers(dest="command", required=True)
     lsp = commands.add_parser("lsp", help="serve the Language Server Protocol on stdin/stdout")
     lsp.add_argument("source", type=Path, nargs="?", help="project (defaults to the client root)")
+    for action in ("agent", "edit", "fix"):
+        sub = commands.add_parser(action, help={
+            "agent": "serve checked agent requests as JSON lines",
+            "edit": "verify a function body and optional examples from stdin",
+            "fix": "verify a unique syntax repair",
+        }[action])
+        sub.add_argument("source", type=Path)
+        if action == "edit":
+            sub.add_argument("target", metavar="module::function")
+        sub.add_argument("--write", action="store_true", help="permit verified changes to local source")
+        sub.add_argument("--json", action="store_true", default=True, help="JSON responses (default)")
+        sub.add_argument("--limit", type=int, default=1000000, help="VM instructions per example")
     new = commands.add_parser("init", help="create a project with an executable example")
     new.add_argument("directory", type=Path, nargs="?", default=Path("."))
     search = commands.add_parser("search", help="search a static package registry")
@@ -319,6 +334,10 @@ def main():
     runner.add_argument("--limit", type=int, help="maximum VM instructions")
     for command, summary in {
         "check": "validate syntax, types and effects", "ctx": "extract function context",
+        "snapshot": "print declaration fingerprints for --since",
+        "impact": "find affected functions and tests",
+        "explain": "print contracts, effects, references and test locations",
+        "lint": "report functions without direct examples",
         "symbols": "print the project symbol index as JSON",
         "run": "execute a function (default: main::main)", "test": "execute inline examples",
         "debug": "step through a function with source breakpoints and ordered replay",
@@ -327,14 +346,25 @@ def main():
     }.items():
         sub = commands.add_parser(command, help=summary)
         sub.add_argument("source", type=Path, help=".ai file or project directory",
-                         nargs=None if command in ("ctx", "serve") else "?", default=Path("."))
+                         nargs=None if command in ("ctx", "impact", "explain", "serve") else "?", default=Path("."))
         if command == "check":
             sub.add_argument("--json", action="store_true", help="emit machine-readable diagnostics")
             mode = sub.add_mutually_exclusive_group()
             mode.add_argument("--editor", action="store_true", help="read unsaved files as JSON and return diagnostics and symbols")
             mode.add_argument("--editor-stream", action="store_true", help="check successive editor snapshots, one JSON object per line")
-        if command == "ctx":
+        if command in ("ctx", "explain"):
             sub.add_argument("targets", nargs="+", metavar="module::function")
+        if command in ("ctx", "test", "impact", "explain", "lint", "snapshot"):
+            sub.add_argument("--json", action="store_true", default=command not in ("ctx", "test"),
+                             help="emit a JSON response")
+        if command == "ctx":
+            sub.add_argument("--budget", type=int, help="maximum context cost in the selected encoding")
+            sub.add_argument("--encoding", default="utf8", help="utf8 bytes (default) or o200k_base tokens")
+            sub.add_argument("--expand", action="store_true", help="include related bodies that fit the budget")
+        if command == "impact":
+            sub.add_argument("targets", nargs="*", metavar="module::symbol")
+        if command in ("impact", "test"):
+            sub.add_argument("--since", type=Path, help="compare declarations against an ai snapshot")
         if command in ("run", "build", "debug"):
             sub.add_argument("function", nargs="?", default="main::main", metavar="module::function")
         if command == "build":
@@ -344,6 +374,7 @@ def main():
         if command in ("build", "test", "serve"):
             sub.add_argument("--native", action="store_true", help="compile to machine code using Go")
         if command == "test":
+            sub.add_argument("--affected", nargs="+", metavar="module::symbol", help="select tests by change roots")
             sub.add_argument("--native-vm", action="store_true", help="test bytecode on the native VM")
         if command in ("run", "test"):
             sub.add_argument("--vm", action="store_true", help="execute on the bytecode VM")
@@ -401,6 +432,20 @@ def main():
             raise ValueError("instruction limit must be positive")
         if getattr(args, "editor_stream", False):
             return editor_stream(args.source)
+        if args.command in ("agent", "edit", "fix"):
+            from agent_session import Session
+            session = Session(args.source, Editor, failure, args.limit, args.write)
+            if args.command == "agent":
+                return session.stream()
+            if args.command == "fix":
+                result = session.fix(args.write)
+            else:
+                data = json.loads(sys.stdin.buffer.read())
+                if not isinstance(data, dict) or data.keys() - {"body", "replace", "examples", "revision"}:
+                    raise ValueError("expected body or replace, optional examples and revision")
+                result = session.request(dict(op="edit", targets=[args.target], write=args.write, **data))
+            print(json.dumps(result, separators=(",", ":")))
+            return
         if getattr(args, "editor", False):
             print(json.dumps(Editor().report(args.source, sys.stdin.buffer.read().decode("utf-8"))))
             return
@@ -408,13 +453,37 @@ def main():
         if not sources:
             raise ValueError(f"{args.source}: no .ai files found")
         project = Project(sources)
-        if args.command == "ctx":
+        if args.command == "ctx" and not (args.json or args.expand or args.budget is not None or args.encoding != "utf8"):
             print(project.context(args.targets), end="")
             return
         if args.command == "symbols":
             print(json.dumps(list(project.index())))
             return
         program = check(Program(project))
+        impact = None
+        if (args.command in ("impact", "ctx", "snapshot", "explain", "lint")
+                or args.command == "test" and (args.affected or args.since)):
+            from agent_tools import Analysis, revision, select
+            analysis = Analysis(project, program)
+            if args.command == "ctx":
+                result = analysis.context(args.targets, args.budget, args.encoding, args.expand)
+                if args.json:
+                    print(json.dumps(dict(ok=True, revision=revision(project), **result), separators=(",", ":")))
+                else:
+                    sys.stdout.buffer.write(result["context"].encode())
+                return
+            if args.command in ("snapshot", "explain", "lint"):
+                result = analysis.explain(args.targets) if args.command == "explain" else getattr(analysis, args.command)()
+                print(json.dumps(dict(ok=True, revision=revision(project), **result), separators=(",", ":")))
+                return
+            snapshot = json.loads(args.since.read_bytes()) if args.since else None
+            if args.since and snapshot is None:
+                raise ValueError("expected an ai snapshot")
+            impact = analysis.impact(args.targets if args.command == "impact" else args.affected, snapshot)
+            if args.command == "impact":
+                print(json.dumps(dict(ok=True, revision=revision(project), **impact), separators=(",", ":")))
+                return
+            program = select(program, impact)
         if args.command == "debug":
             from debugger import debug
             result = debug(program, project, args.function, json.loads(args.args),
@@ -437,7 +506,11 @@ def main():
             if use_vm or args.native and getattr(args, "native_vm", False):
                 raise ValueError("choose one of --native, --native-vm or --vm (optionally with --limit)")
             if args.command == "test":
-                print(test_native(program, vm=args.native_vm))
+                summary = test_native(program, vm=args.native_vm)
+                if args.json:
+                    print(json.dumps(dict(ok=True, passed=len(program.tests), impact=impact)))
+                else:
+                    print(summary)
             elif args.command == "serve":
                 serve_native(program, args.handler, args.port, args.db)
             else:
@@ -467,7 +540,10 @@ def main():
                 print(f"{len(project.modules)} modules: syntax, types and effects OK")
         elif args.command == "test":
             count = test(program, compiled=compiled, limit=args.limit)
-            print(f"{count} tests passed")
+            if args.json:
+                print(json.dumps(dict(ok=True, passed=count, impact=impact)))
+            else:
+                print(f"{count} tests passed")
         elif args.command == "run":
             result = run(compiled or program, args.function, json.loads(args.args),
                          json.loads(args.replay), limit=args.limit)

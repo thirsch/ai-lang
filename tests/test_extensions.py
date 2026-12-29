@@ -79,8 +79,13 @@ class Extensions(unittest.TestCase):
 
 
 @contextmanager
-def python_server(path):
-    with make_server(build(DEMO.read_text()), "table::handle", 0, path) as server:
+def python_server(path, source=DEMO, handler="table::handle", vm=False):
+    program = build(source.read_text())
+    if vm:
+        from ai_compiler import compile_program
+        from vm import image
+        program = image(compile_program(program, handler))
+    with make_server(program, handler, 0, path) as server:
         thread = threading.Thread(target=server.serve_forever)
         thread.start()
         try:
@@ -91,10 +96,10 @@ def python_server(path):
 
 
 @contextmanager
-def php_server(folder, db):
+def php_server(folder, db, source=DEMO, handler="table::handle"):
     path = folder / "table.php"
-    subprocess.run([sys.executable, ROOT / "ai.py", "transpile", DEMO,
-                    "--http", "table::handle", "-o", path], check=True)
+    subprocess.run([sys.executable, ROOT / "ai.py", "transpile", source,
+                    "--http", handler, "-o", path], check=True)
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -119,6 +124,25 @@ def request(port, path, body=None):
 
 
 class Server(unittest.TestCase):
+    def test_inventory_order_is_atomic_and_versioned(self):
+        with tempfile.TemporaryDirectory() as temp:
+            db = Path(temp, "stock.sqlite")
+            args = (ROOT / "samples/inventory/inventory.ai", "inventory::handle")
+            with python_server(db, *args) as port:
+                self.assertEqual(request(port, "/stock"), (200, {"version": 0, "items": {}}))
+                lines = [{"sku": "A", "qty": 2}, {"sku": "B", "qty": 4}]
+                self.assertEqual(request(port, "/receive", json.dumps(dict(version=0, lines=lines)))[0], 200)
+            with python_server(db, *args, vm=True) as port:
+                bad = json.dumps(dict(version=1, lines=[lines[0], lines[0]]))
+                self.assertEqual(request(port, "/orders", bad)[0], 422)
+                self.assertEqual(request(port, "/stock")[1], {"version": 1, "items": {"A": 2, "B": 4}})
+                order = json.dumps(dict(version=1, lines=[lines[0]]))
+                self.assertEqual(request(port, "/orders", order)[0], 200)
+                self.assertEqual(request(port, "/orders", order)[0], 409)
+            if SQLITE:
+                with php_server(Path(temp), db, *args) as port:
+                    self.assertEqual(request(port, "/stock")[1], {"version": 2, "items": {"A": 0, "B": 4}})
+
     def test_compare_and_save(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp, "state.sqlite")

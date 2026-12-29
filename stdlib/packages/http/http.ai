@@ -1,0 +1,21 @@
+@http;
+
+Request{method:S,url:S,headers:Dict[S],body:S};
+Response{status:I,body:S};
+$send(request:Request):Response!S;
+
+body(response:Response):S!S={
+  response.status>=200&&response.status<300=>ok(response.body);
+  err("HTTP "++str(response.status))
+};
+#body(Response{status:204,body:""})=ok("");
+#body(Response{status:404,body:""})=err("HTTP 404");
+
+get(url:S):S!S~send=body(send(Request{method:"GET",url:url,headers:dict(),body:""})?);
+#get("https://example.test/")=ok("hi")~[
+  send(Request{method:"GET",url:"https://example.test/",headers:dict(),body:""})=ok(Response{status:200,body:"hi"})
+];
+postJson(url:S,payload:S):S!S~send=body(send(Request{method:"POST",url:url,headers:dict("content-type":"application/json"),body:payload})?);
+#postJson("https://example.test/","{}")=err("offline")~[
+  send(Request{method:"POST",url:"https://example.test/",headers:dict("content-type":"application/json"),body:"{}"})=err("offline")
+];

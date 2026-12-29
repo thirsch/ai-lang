@@ -22,6 +22,40 @@ Including the primer in each request changes the comparison to 751 versus
 1,094 tokens (31% saved). These are input lengths on a small example.
 The measurement does not establish accuracy, model cost or development speed.
 
+## Agent verification in 0.6.0
+
+Run `python -m tools.agent_bench --tokens` after installing the tokenizer
+above, with Node.js and Go available. Omit `--tokens` for offline UTF-8 byte
+counts. The script works in temporary directories. It first checks three
+independent edits to the order report: limit quantity to 25, limit unit price
+to 10,000 cents, or reserve SKU `-`. Each implementation must preserve the
+original 36 reports and return the expected error for three new orders per
+change. Inputs fit the common safe integer range.
+
+| Implementation | Full file, tokens | Inserted code across three changes, tokens | Verified reports |
+|---|---:|---:|---:|
+| ai-lang | 444 | 34 | 117 |
+| Python | 190 | 44 | 117 |
+| JavaScript | 163 | 47 | 117 |
+| Go | 332 | 71 | 117 |
+
+`ai ctx samples/orders orders::add` costs 174 tokens, including types and
+one example. The full ai-lang file includes six inline tests; the other
+files rely on the shared runner. The language primer adds 622 tokens when
+needed. Insertions count each new source fragment after trimming its outer
+whitespace. They exclude unchanged anchors, prompts and JSON framing.
+These are scripted edits with known solutions. No model generated patches,
+so no conclusions follow about model retries, quality or billing.
+
+The second check previews the [empty-ID edit](ai-workflow.md) at the
+repository root. On Linux x86-64, CPython 3.14.4, 2026-12-29, one local
+run measured **501.23 ms** for a fresh `ai edit` process and **60.04 ms**
+per request through `ai agent` (median of five after one warm-up each).
+The worker reused 127 bytecode bodies. Both paths checked the same
+43-token JSON proposal and ran five of 191 examples including the new one.
+Times include request/response transport. The fresh process also pays for
+startup and parsing the original project. Timing varies by machine and load.
+
 ## Execution time
 
 Run `.venv/bin/python -m tools.bench_vm` after setup. The script checks

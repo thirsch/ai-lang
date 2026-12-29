@@ -119,7 +119,7 @@ def resolve(root, data, base=None, *, locked=False):
 
 def sources(source):
     if not source.is_dir() or not (source / "ai.json").exists():
-        return [(p, p.read_text(encoding="utf-8")) for p in files(source)]
+        return [(p, p.read_bytes().decode("utf-8")) for p in files(source)]
     data = manifest(source)
     items, expected = resolve(source, data)
     lock = source / "ai.lock"

@@ -1,0 +1,34 @@
+@csv;
+
+Row{cells:[S],cell:S,quoted:B,closed:B};
+
+escape(value:S):S="\""++join(map(range(len(value)),i:{c=slice(value,i,1);c=="\""=>"\"\"";c}),"")++"\"";
+#escape("x\"y")="\"x\"\"y\"";
+
+encode(cells:[S]):S=join(map(cells,c:escape(c)),",");
+#encode(["a,b","c",""])="\"a,b\",\"c\",\"\"";
+
+step(r:Row,c:S):Row?={
+  r.quoted&&c=="\""=>some(r.{quoted:false,closed:true});
+  r.quoted=>some(r.{cell:r.cell++c});
+  c==","=>some(Row{cells:r.cells++[r.cell],cell:"",quoted:false,closed:false});
+  r.closed&&c=="\""=>some(r.{cell:r.cell++c,quoted:true,closed:false});
+  r.closed||c=="\r"||c=="\n"=>none();
+  c=="\""&&r.cell==""=>some(r.{quoted:true});
+  c=="\""=>none();
+  some(r.{cell:r.cell++c})
+};
+#step(Row{cells:[],cell:"a",quoted:false,closed:false},"\"")=none();
+
+decode(record:S):[S]?={
+  start=Row{cells:[],cell:"",quoted:false,closed:false};
+  row=fold(range(len(record)),start,r,i:step(r,slice(record,i,1))?);
+  row.quoted=>none();
+  some(row.cells++[row.cell])
+};
+#decode("a,,b,")=some(["a","","b",""]);
+#decode("\"a,b\",\"c\"\"d\",🌐")=some(["a,b","c\"d","🌐"]);
+#decode("\"a\nb\"")=some(["a\nb"]);
+#decode("\"a\"b")=none();
+#decode("\"a")=none();
+#decode("a\nb")=none();

@@ -1,6 +1,7 @@
 """Build and smoke-test the ai CLI with an embedded Python interpreter."""
 
 import os
+import json
 import subprocess
 import sys
 import tempfile
@@ -26,6 +27,11 @@ def build():
                                            text=True, timeout=90).strip()
 
         cli("init")
+        ctx = json.loads(cli("ctx", ".", "main::main", "--budget", "256", "--json"))
+        proposal = json.dumps(dict(op="edit", targets=["main::main"], revision=ctx["revision"],
+                                   body='"Hello, ai-lang!"'))
+        if json.loads(cli("agent", ".", stdin=proposal + "\n")).get("passed") != 1:
+            raise RuntimeError("standalone agent verification failed")
         if cli("debug", stdin="continue\n") != '"Hello, ai-lang!"':
             raise RuntimeError("standalone debugger failed")
         request = b'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}'

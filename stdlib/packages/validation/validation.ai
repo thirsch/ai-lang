@@ -1,0 +1,22 @@
+@validation;
+
+required(value:S):S!S={
+  fold(range(len(value)),false,seen,i:seen||!has([" ","\n","\t","\r"],slice(value,i,1)))=>ok(value);
+  err("required")
+};
+#required(" \t\n")=err("required");
+#required("")=err("required");
+#required(" 🌐 ")=ok(" 🌐 ");
+
+between(value:I,low:I,high:I):I!S={
+  low>high=>err("invalid bounds");
+  value<low||value>high=>err("out of range");
+  ok(value)
+};
+#between(3,3,7)=ok(3);
+#between(3,7,3)=err("invalid bounds");
+#between(8,3,7)=err("out of range");
+
+oneOf[T](value:T,allowed:[T]):T!S={has(allowed,value)=>ok(value);err("unexpected value")};
+#oneOf("new",["new","done"])=ok("new");
+#oneOf(2,[1,3])=err("unexpected value");

@@ -140,7 +140,7 @@ class Server:
                                          completionProvider=dict(triggerCharacters=[":"]),
                                          hoverProvider=True, definitionProvider=True,
                                          documentSymbolProvider=True,
-                                         executeCommandProvider=dict(commands=["ai.context"]))}
+                                          executeCommandProvider=dict(commands=["ai.context", "ai.impact", "ai.explain"]))}
         if not self.started or self.shutdown:
             raise ValueError("server is not active")
         if method == "shutdown":
@@ -150,12 +150,17 @@ class Server:
             return self.refresh()
         if method == "workspace/executeCommand":
             targets = params.get("arguments")
-            if (params.get("command") != "ai.context" or not isinstance(targets, list)
+            command = params.get("command")
+            if (command not in ("ai.context", "ai.impact", "ai.explain") or not isinstance(targets, list)
                     or not targets or not all(isinstance(t, str) for t in targets)):
-                raise ValueError("expected ai.context with module::function arguments")
+                raise ValueError("expected a supported command with qualified symbols")
             if not self.valid:
                 raise ValueError("fix project diagnostics before requesting context")
-            return self.editor.project.context(targets)
+            if command == "ai.context":
+                return self.editor.project.context(targets)
+            from agent_tools import Analysis
+            analysis = Analysis(self.editor.project, self.editor.program)
+            return analysis.impact(targets) if command == "ai.impact" else analysis.explain(targets)
         if not method.startswith("textDocument/"):
             raise NotImplementedError
         doc = params["textDocument"]
