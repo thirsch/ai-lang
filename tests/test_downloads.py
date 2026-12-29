@@ -87,7 +87,8 @@ class PublicDownloads(unittest.TestCase):
                         if path in ("/", "/de"):
                             self.assertIn(b"AI agents" if path == "/" else b"KI-Agenten", data)
                             for item in (b"ai ctx examples store::quote", b"~load", b"ai check", b"ai test",
-                                         b"/docs/ai-workflow.md", b"/docs/benchmarks.md"):
+                                         b"/docs/ai-workflow.md", b"/docs/benchmarks.md", b"/docs/tooling.md",
+                                         b"/registry/index.json", b"orders@0.1.0", b"ai debug shop"):
                                 self.assertIn(item, data)
                         if path in ("/", "/de") and not self.version.endswith("-dev"):
                             self.assertIn(f"/releases/tag/v{self.version}'".encode(), data)

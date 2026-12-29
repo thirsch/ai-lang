@@ -1,0 +1,32 @@
+@dates;
+
+Date{year:I,month:I,day:I};
+
+leap(year:I):B=mod(year,4)==some(0)&&(mod(year,100)!=some(0)||mod(year,400)==some(0));
+#leap(1900)=false;
+#leap(2000)=true;
+#leap(2024)=true;
+
+days(year:I,month:I):I?={
+  year<1||month<1||month>12=>none();
+  month==2&&leap(year)=>some(29);
+  at([31,28,31,30,31,30,31,31,30,31,30,31],month-1)
+};
+#days(2024,2)=some(29);
+#days(2023,2)=some(28);
+#days(2024,13)=none();
+
+valid(d:Date):B=case(days(d.year,d.month)){some(n):d.day>0&&d.day<=n,none:false};
+#valid(Date{year:2024,month:2,day:29})=true;
+#valid(Date{year:2023,month:2,day:29})=false;
+#valid(Date{year:0,month:1,day:1})=false;
+
+next(d:Date):Date?={
+  !valid(d)=>none();
+  d.day<days(d.year,d.month)?=>some(d.{day:d.day+1});
+  d.month<12=>some(d.{month:d.month+1,day:1});
+  some(Date{year:d.year+1,month:1,day:1})
+};
+#next(Date{year:2024,month:2,day:29})=some(Date{year:2024,month:3,day:1});
+#next(Date{year:2024,month:12,day:31})=some(Date{year:2025,month:1,day:1});
+#next(Date{year:2024,month:5,day:0})=none();

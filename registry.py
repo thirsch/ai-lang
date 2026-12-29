@@ -14,6 +14,7 @@ VERSION = r"[0-9]+\.[0-9]+\.[0-9]+"
 SPEC = re.compile(r"([a-z][a-z0-9_-]{0,62})@(" + VERSION + ")")
 HASH = re.compile(r"[0-9a-f]{64}")
 MAX_BYTES = 8 * 1024 * 1024
+PUBLIC = "https://ai-lang.thirsch.de/registry"
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -82,7 +83,7 @@ def validate(value, spec):
         raise ValueError(f"{spec}: package exceeds 8 MiB")
 
 
-def publish(data, sources, output):
+def publish(data, sources, output, *, quiet=False):
     spec = f"{data['name']}@{data['version']}"
     value = dict(manifest=data, sources=sources)
     validate(value, spec)
@@ -105,7 +106,8 @@ def publish(data, sources, output):
         file.write(encode(entries))
     os.chmod(file.name, 0o644)
     os.replace(file.name, idx)
-    print(f"Staged {spec} in {output} ({sha})")
+    if not quiet:
+        print(f"Staged {spec} in {output} ({sha})")
 
 
 class Registry:

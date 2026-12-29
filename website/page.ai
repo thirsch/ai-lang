@@ -4,7 +4,7 @@ text(de:B,english:S,german:S):S={de=>german;english};
 icon(path:S):S="<svg width='19' height='19' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='"++path++"'/></svg>";
 brand():S="<a class='brand' href='/'><img src='/assets/logo.svg' width='38' height='38' alt=''>ai-lang</a>";
 repo():S="https://github.com/thirsch/ai-lang";
-version():S="0.4.0";
+version():S="0.5.0";
 starter():S=repo()++"/releases/download/v"++version()++"/ai-lang-"++version()++"-starter.zip";
 
 header(de:B):S=join([
@@ -70,7 +70,11 @@ details(de:B):S=join([
   "<p>",text(de,"The SDK includes the compiler and bytecode VM. Try both on the same project. The native executable runs without Python, PHP or Go.","Das SDK enthält den Compiler und die Bytecode-VM. Probiere beide am selben Projekt aus. Das native Programm läuft ohne Python, PHP oder Go."),"</p>",
   "<p><a href='",repo(),"/releases/tag/v",version(),"'>",text(de,"Download v","Downloads für v"),version(),"</a>",
   text(de," · SDKs for Linux, macOS and Windows, examples, PHP and the VS Code extension."," · SDKs für Linux, macOS und Windows, Beispiele, PHP und die VS-Code-Erweiterung."),"</p></div>",
-  "<pre><code>./ai init hello\n./ai build hello\n./ai-vm hello/build/app.pyz\n./ai build hello --native -o greet\n./greet</code></pre></section></main>",
+  "<pre><code>./ai init hello\n./ai build hello\n./ai-vm hello/build/app.pyz\n./ai build hello --native -o greet\n./greet</code></pre></section>",
+  "<section class='info quick' id='tools'><div><h2>",text(de,"Trace an order","Eine Bestellung prüfen"),"<span>.</span></h2>",
+  "<p>",text(de,"Install the order example from the public registry. Stop at <code>orders::add</code>, type <code>locals</code> to inspect the line, then <code>continue</code> to see the total.","Installiere das Bestellbeispiel aus der öffentlichen Paketregistry. Am Haltepunkt <code>orders::add</code> zeigt <code>locals</code> die Position an. Mit <code>continue</code> siehst du die Summe."),"</p>",
+  "<p><a href='",repo(),"/blob/v",version(),"/docs/tooling.md'>",text(de,"Connect an editor with ai lsp","Editor mit ai lsp verbinden"),"</a> · <a href='/registry/index.json'>",text(de,"Package index","Paketindex"),"</a></p></div>",
+  "<pre><code>./ai init shop\n./ai add orders@0.1.0 --registry public --project shop\n./ai debug shop orders::report '[[{&quot;sku&quot;:&quot;A&quot;,&quot;qty&quot;:2,&quot;cents&quot;:70}]]' -b orders::add</code></pre></section></main>",
   "<footer class='wrap'>",brand(),"<span>",text(de,"This site is written in ai-lang.","Diese Seite ist in ai-lang geschrieben."),"</span><a href='#'>",text(de,"Back to top","Nach oben")," ",icon("M12 20V4m-7 7 7-7 7 7"),"</a></footer></body></html>"
 ],"");
 

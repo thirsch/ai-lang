@@ -1,0 +1,36 @@
+@math;
+
+abs(x:I):I={x<0=>-x;x};
+#abs(-9223372036854775808)=9223372036854775808;
+#abs(0)=0;
+
+clamp(x:I,low:I,high:I):I?={
+  low>high=>none();
+  x<low=>some(low);
+  x>high=>some(high);
+  some(x)
+};
+#clamp(7,0,5)=some(5);
+#clamp(3,4,0)=none();
+#clamp(-4,-2,2)=some(-2);
+
+gcd(a:I,b:I):I=case(mod(a,b)){some(r):gcd(b,r),none:abs(a)};
+#gcd(-48,18)=6;
+#gcd(0,0)=0;
+#gcd(15,-10)=5;
+
+lcm(a:I,b:I):I=case(div(a,gcd(a,b))){some(q):abs(q*b),none:0};
+#lcm(6,-8)=24;
+#lcm(0,0)=0;
+
+power(base:I,exponent:I):I?={
+  exponent<0=>none();
+  exponent==0=>some(1);
+  half=power(base,div(exponent,2)?)?;
+  mod(exponent,2)?==0=>some(half*half);
+  some(half*half*base)
+};
+#power(-2,3)=some(-8);
+#power(2,64)=some(18446744073709551616);
+#power(0,0)=some(1);
+#power(2,-1)=none();

@@ -72,6 +72,11 @@ checks syntax, runs tests (including the separate SQLite demo), and packages
 an explicit allowlist into `dist/ID/release.zip` plus `release.zip.sha256`.
 The manifest uses `VERSION`. The ZIP excludes credentials, runtime data,
 server tools and activation metadata. Each release needs a new ID.
+The build also tests the allowlisted packages in `tools/catalog.py` and
+generates the read-only `/registry/index.json` and SHA-256 named JSON files.
+Check the index and a pinned fetch after activation. Preserve the existing
+package versions and hashes when extending the catalog. A rollback restores
+the previous catalog along with the site.
 
 ## 7. Publish
 

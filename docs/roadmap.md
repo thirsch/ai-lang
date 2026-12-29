@@ -1,4 +1,16 @@
-# Release status: 0.4.0
+# Release scope: 0.5.0
+
+The goal is to edit, diagnose and distribute a real project with the same
+tools an agent can drive. Keep language draft 0.3 and bytecode format 1.
+
+| Area | Acceptance check |
+|---|---|
+| Editor interoperability | An LSP client can check unsaved edits, complete qualified names, follow definitions, inspect signatures and request focused context over stdio. |
+| Debugging | Stop at a function or source line, inspect locals and callers, step into or over calls, then finish a run with ordered replay. |
+| Standard library | Add `std:lists`, `std:math` and `std:dates` through the same dependency manager as `std:stats` and `std:text`. |
+| Distribution | Search a curated HTTPS catalog, pin a package, restore a reviewed lock and build offline. Publishing remains local staging followed by review. |
+| Python VM | Accelerate simple mapped sums without changing bytecode, instruction budgets or effect order. Compare against the same code without the optimization. |
+| Real project | Check an order report against independent Python and JavaScript implementations on the same JSON inputs, including invalid data. |
 
 The reference interpreter walks a checked syntax tree in Python.
 The [compiler](compiler.md) targets two stack VMs with explicit
@@ -8,7 +20,7 @@ uses Go to produce application binaries with an optional loopback HTTP host
 and SQLite storage. The standalone CLI bundles CPython. Both PHP paths remain
 optional, including the incremental compiler for shared hosting.
 
-## Included in 0.4.0
+## Baseline from 0.4.0
 
 - [Generic functions, records and variants](../samples/generics/) with
   inferred call types and named specializations.
@@ -28,6 +40,6 @@ manager and HTTP/SQLite host, and builds and tests a relocated offline SDK.
 The benchmark jobs check the computed results. Their timings depend on
 runner load and have no pass/fail threshold.
 
-See the [release downloads](https://github.com/thirsch/ai-lang/releases/tag/v0.4.0)
+See the [release downloads](https://github.com/thirsch/ai-lang/releases/tag/v0.5.0)
 for platform archives and SHA-256 checksums. The language and bytecode
 format are experimental. Keep source files so you can rebuild with future releases.

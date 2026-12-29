@@ -84,6 +84,7 @@ p code{color:var(--ink);font-size:.92em}
 .quick p{margin:20px 0}
 .quick a,footer a{font-weight:750}
 .quick pre{min-width:0;padding:24px;font-size:clamp(13px,1.1vw,16px);line-height:2;color:#eeeee9}
+#tools pre{white-space:pre-wrap;overflow-wrap:anywhere}
 footer{gap:26px;font-size:14px}
 footer .brand{font-size:22px}
 footer img{width:28px;height:28px}

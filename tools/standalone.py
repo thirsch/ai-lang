@@ -21,10 +21,18 @@ def build():
         env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "VIRTUAL_ENV"))}
         env["PATH"] = str(out)
 
-        def cli(*args):
-            return subprocess.check_output([binary, *args], cwd=temp, env=env, text=True).strip()
+        def cli(*args, stdin=None):
+            return subprocess.check_output([binary, *args], cwd=temp, env=env, input=stdin,
+                                           text=True, timeout=90).strip()
 
         cli("init")
+        if cli("debug", stdin="continue\n") != '"Hello, ai-lang!"':
+            raise RuntimeError("standalone debugger failed")
+        request = b'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}'
+        output = subprocess.check_output([binary, "lsp"], cwd=temp, env=env, timeout=30,
+                                         input=b"Content-Length: %d\r\n\r\n" % len(request) + request)
+        if b"ai.context" not in output:
+            raise RuntimeError("standalone language server failed")
         cli("add", "std:stats")
         cli("check")
         cli("test", "--vm")

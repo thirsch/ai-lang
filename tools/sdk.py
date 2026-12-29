@@ -62,6 +62,9 @@ def smoke(sdk, suffix):
         if json.loads(run(sdk / ("ai-vm" + suffix), "sample/build/app.pyz")) != "Hello, ai-lang!":
             raise RuntimeError("native VM smoke test failed")
         run(ai, "add", "std:stats", "--project", "sample")
+        for package in ("dates", "lists", "math"):
+            run(ai, "add", "std:" + package, "--project", "sample")
+        run(ai, "test", "sample", "--vm")
         exe = work / ("median" + suffix)
         run(ai, "build", "sample", "stats::median", "--native", "-o", exe)
         if json.loads(run(exe, "[[3,7,5]]")) != {"some": "5.0"}:
@@ -94,7 +97,10 @@ def assemble():
     name = f"ai-lang-{version}-{info['GOHOSTOS']}-{info['GOHOSTARCH']}-sdk"
     out = ROOT / "dist" / (name + ".zip")
     goroot = Path(info["GOROOT"])
-    with tempfile.TemporaryDirectory(dir=ROOT / "build") as temp:
+    # Keep temporary copies of demo/table.ai out of concurrent project scans.
+    staging = ROOT / "build/.ai-cache"
+    staging.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=staging) as temp:
         sdk = Path(temp) / name
         (sdk / "go/bin").mkdir(parents=True)
         shutil.copy2(binary, sdk / command)

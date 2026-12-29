@@ -3,7 +3,7 @@
   "displayName": "ai-lang",
   "description": "Language support for ai-lang: completion, signatures, definitions and compiler diagnostics.",
   "publisher": "thirsch",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "license": "MIT",
   "repository": { "type": "git", "url": "https://github.com/thirsch/ai-lang.git" },
   "engines": { "vscode": "^1.85.0" },

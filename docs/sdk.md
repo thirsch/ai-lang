@@ -1,7 +1,7 @@
 # ai-lang offline SDK
 
 Choose the ZIP matching your **build machine** from the
-[0.4.0 release](https://github.com/thirsch/ai-lang/releases/tag/v0.4.0).
+[0.5.0 release](https://github.com/thirsch/ai-lang/releases/tag/v0.5.0).
 `darwin` means macOS, `arm64` includes Apple Silicon, and `amd64` means
 64-bit Intel or AMD. Linux builds target glibc. Check the ZIP against
 `SHA256SUMS` with `sha256sum`, `shasum -a 256` or PowerShell `Get-FileHash`.
@@ -41,6 +41,11 @@ Give Windows executables an `.exe` suffix. Try the included SQLite example:
 
 Visit `http://127.0.0.1:8080/table`. The host listens on loopback.
 Stop it with Ctrl+C.
+
+Run `./ai debug hello` and enter `locals`, then `continue`. Use `./ai lsp`
+as a stdio language server in your editor. The SDK includes `std:stats`,
+`std:text`, `std:lists`, `std:math` and `std:dates` for offline use.
+See the [tooling guide](https://github.com/thirsch/ai-lang/blob/v0.5.0/docs/tooling.md).
 
 Use trusted projects only. The compiler and runtime have no sandbox.
 See `LICENSE`, `licenses/README.md`, `licenses/components.txt`, `go/LICENSE`,

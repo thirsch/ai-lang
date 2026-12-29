@@ -1,12 +1,28 @@
 # ai-lang
 
-[English](README.md) · [Downloads](https://github.com/thirsch/ai-lang/releases/tag/v0.4.0) · [Projektseite](https://ai-lang.thirsch.de/de)
+[English](README.md) · [Downloads](https://github.com/thirsch/ai-lang/releases/tag/v0.5.0) · [Projektseite](https://ai-lang.thirsch.de/de)
 
-**Version 0.4.0:** Der [Compiler](docs/compiler.md) übersetzt `.ai` in
+**Neu in 0.5.0:** Der [Sprachserver](docs/tooling.md) liefert Editoren
+Diagnosen, Definitionen und den Kontext einzelner Funktionen. Der Debugger
+zeigt Variablen und Aufrufe. Die Pakete `std:lists`, `std:dates` und
+`std:math` sind im SDK enthalten. Aus der [öffentlichen Registry](docs/packages.md)
+kannst du ein Bestellbeispiel installieren:
+
+```sh
+./ai init ../shop
+./ai add orders@0.1.0 --registry public --project ../shop
+./ai debug ../shop orders::report '[[{"sku":"A","qty":2,"cents":70}]]' -b orders::add
+```
+
+Gib `locals` und danach `continue` ein. Die zwei Artikel kosten zusammen
+140 Cent. Der [Vergleich](docs/benchmarks.md) prüft die Ergebnisse mit
+Python und JavaScript.
+
+Der [Compiler](docs/compiler.md) übersetzt `.ai` in
 Bytecode oder native Programme. Das [Offline-SDK](docs/sdk.md) enthält
 alle Werkzeuge für Linux (x64 und ARM64), macOS (Intel und Apple Silicon)
 oder Windows (x64). Wähle das passende ZIP und prüfe es anhand der
-[SHA-256-Prüfsummen](https://github.com/thirsch/ai-lang/releases/download/v0.4.0/SHA256SUMS).
+[SHA-256-Prüfsummen](https://github.com/thirsch/ai-lang/releases/download/v0.5.0/SHA256SUMS).
 Im entpackten SDK oder nach der Einrichtung aus dem Quellcode:
 
 ```sh
@@ -34,7 +50,7 @@ Mit `./ai build demo table::handle --native --http -o build/table` und
 beim ersten Mal die festgelegten Module. Das [Offline-SDK](docs/sdk.md)
 enthält die Werkzeuge und Abhängigkeiten.
 
-**ai-lang 0.4.0 · Experimentelle Programmiersprache für KI-Agenten.**
+**ai-lang 0.5.0 · Experimentelle Programmiersprache für KI-Agenten.**
 Jede Funktion hat eine vollständige Signatur und kann eigene Testfälle tragen.
 Ein Modell kann gezielt eine Funktion laden und die Implementierungen ihrer
 Abhängigkeiten zunächst auslassen.

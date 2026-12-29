@@ -17,6 +17,36 @@ The outputs are `{"some":"4.0"}` and `"ababab"`. Browse the tested
 [statistics](../stdlib/packages/stats/stats.ai) and [text](../stdlib/packages/text/text.ai)
 modules. Their sources ship with the CLI.
 
+Three more libraries ship with 0.5.0:
+
+| Add with `ai add` | Functions |
+|---|---|
+| [`std:lists`](../stdlib/packages/lists/lists.ai) | Generic `first`, `last`, `take`, `drop`, `flatten` and `unique` (first occurrence wins). |
+| [`std:math`](../stdlib/packages/math/math.ai) | Integer `abs`, `gcd`, `lcm`, `clamp` and `power`. Invalid bounds or negative exponents return `none`. |
+| [`std:dates`](../stdlib/packages/dates/dates.ai) | Gregorian `Date{year,month,day}`, `leap`, `days`, `valid` and `next`. Dates start at year 1. No clock or time zone access. |
+
+`std:` packages resolve offline. Use a concrete wrapper to call a generic
+function from JSON, for example `names(xs:[S]):[S]=lists::unique(xs);`.
+
+## Public catalog
+
+`--registry public` selects `https://ai-lang.thirsch.de/registry` explicitly.
+The site serves the five libraries and the [order example](../samples/orders/).
+Use either `std:math` or a pinned registry edition such as `math@0.1.0`
+in a project. They share the same package name.
+
+```sh
+./ai search --registry public
+./ai init ../shop
+./ai add orders@0.1.0 --registry public --project ../shop
+./ai test ../shop
+./ai run ../shop orders::report '[[{"sku":"A","qty":2,"cents":70}]]'
+```
+
+The catalog is read-only. Changes require source review and passing inline
+tests. `python -m tools.catalog` stages it in `dist/registry` from a checkout.
+Use `--registry ./public` for a local folder named `public`.
+
 ## Static registry
 
 Try a complete registry round trip in a checkout:

@@ -4,10 +4,11 @@
 Read or change one function with its types, external effects and executable
 examples. Ask the tools for more context when you need it.
 
-[Try it in your browser](https://ai-lang.thirsch.de/) · [Downloads](https://github.com/thirsch/ai-lang/releases/tag/v0.4.0) · [Language reference](SPEC.md) · [Deutsch](README.de.md)
+[Try it in your browser](https://ai-lang.thirsch.de/) · [Downloads](https://github.com/thirsch/ai-lang/releases/tag/v0.5.0) · [Language reference](SPEC.md) · [Deutsch](README.de.md)
 
-**Version 0.4.0** adds native compilation,
-two bytecode VMs, generic functions and types, package registries and a VS Code extension.
+**Version 0.5.0** adds a [language server and debugger](docs/tooling.md),
+three [standard libraries and a public package catalog](docs/packages.md).
+Try the [order reporting example](samples/orders/) and compare it with Python and JavaScript.
 The [offline SDK](docs/sdk.md) includes the CLI, native VM and compiler toolchain.
 
 ```ai
@@ -106,19 +107,19 @@ provides completions, hover signatures, definitions and diagnostics while typing
 Try [generic functions and variants](samples/generics/collections.ai) with
 `./ai test samples/generics --native-vm`.
 
-## Downloads (0.4.0)
+## Downloads (0.5.0)
 
 Prefer a download? Each archive includes its own instructions.
 
 | Download | Start here if you want to … |
 |---|---|
-| [Offline SDKs](https://github.com/thirsch/ai-lang/releases/tag/v0.4.0) | Compile offline on Linux (x64 or ARM64), macOS (Intel or Apple Silicon) or Windows (x64). See the [SDK guide](docs/sdk.md). |
-| [Starter ZIP](https://github.com/thirsch/ai-lang/releases/download/v0.4.0/ai-lang-0.4.0-starter.zip) | Edit Hello World and serve a small website with the interpreter. |
-| [Examples ZIP](https://github.com/thirsch/ai-lang/releases/download/v0.4.0/ai-lang-0.4.0-examples.zip) | Explore tested functions, modules, generics, collections, ports and SQLite. |
-| [Optional PHP ZIP](https://github.com/thirsch/ai-lang/releases/download/v0.4.0/ai-lang-0.4.0-php.zip) | Run a website on 64-bit PHP 8.1+ without installing Python. |
-| [VS Code extension](https://github.com/thirsch/ai-lang/releases/download/v0.4.0/ai-lang-0.4.0.vsix) | Install from VSIX and [configure the CLI](editors/vscode/). |
+| [Offline SDKs](https://github.com/thirsch/ai-lang/releases/tag/v0.5.0) | Compile offline on Linux (x64 or ARM64), macOS (Intel or Apple Silicon) or Windows (x64). See the [SDK guide](docs/sdk.md). |
+| [Starter ZIP](https://github.com/thirsch/ai-lang/releases/download/v0.5.0/ai-lang-0.5.0-starter.zip) | Edit Hello World and serve a small website with the interpreter. |
+| [Examples ZIP](https://github.com/thirsch/ai-lang/releases/download/v0.5.0/ai-lang-0.5.0-examples.zip) | Explore orders, generics, collections, ports and SQLite. |
+| [Optional PHP ZIP](https://github.com/thirsch/ai-lang/releases/download/v0.5.0/ai-lang-0.5.0-php.zip) | Run a website on 64-bit PHP 8.1+ without installing Python. |
+| [VS Code extension](https://github.com/thirsch/ai-lang/releases/download/v0.5.0/ai-lang-0.5.0.vsix) | Install from VSIX and [configure the CLI](editors/vscode/). |
 
-Verify downloads against [SHA256SUMS](https://github.com/thirsch/ai-lang/releases/download/v0.4.0/SHA256SUMS).
+Verify downloads against [SHA256SUMS](https://github.com/thirsch/ai-lang/releases/download/v0.5.0/SHA256SUMS).
 
 ## Try a real example
 
@@ -169,7 +170,7 @@ The [card table](demo/table.ai) is a separate local SQLite example.
 | [Optional PHP runtime](jit/README.md) | Parses, checks and compiles changed modules on demand using PHP alone. |
 
 The language is defined by the [grammar](ai.lark) and [specification](SPEC.md).
-The **0.4.0 tools** implement the **0.3 language draft**.
+The **0.5.0 tools** implement the **0.3 language draft**.
 The Python VM and [native VM](native/vm.go) read the same bytecode.
 The native VM shares its runtime with ahead-of-time compiled programs.
 See [development status](docs/roadmap.md) and [release notes](CHANGELOG.md).

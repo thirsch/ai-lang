@@ -42,6 +42,7 @@ def package(target):
 
 
 def release(target, release_id):
+    from tools.catalog import build as catalog
     files = application_files("website")
     for name in ("site.ai", "page.ai", "numbers.ai"):
         files["src/" + name] = "website/" + name
@@ -57,6 +58,7 @@ def release(target, release_id):
     version = (ROOT / "VERSION").read_text(encoding="ascii").strip()
     with tempfile.TemporaryDirectory(prefix="ai-lang-release-") as tmp:
         stage = Path(tmp)
+        catalog(stage / "public/registry", quiet=True)
         for dest, path in files.items():
             output = stage / dest
             output.parent.mkdir(exist_ok=True, parents=True)

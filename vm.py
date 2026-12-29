@@ -5,6 +5,7 @@ import json
 import operator
 import sys
 from functools import reduce
+from itertools import repeat
 from types import SimpleNamespace
 from zipfile import BadZipFile, ZipFile
 
@@ -21,7 +22,23 @@ def type_tuple(value):
     return value
 
 
-def image(data):
+def specialize_sums(code):
+    """Recognize s + (x OP value) after inlining. Preserve all jump addresses."""
+    for pc, (op, kind, line) in enumerate(code):
+        if op != "iter" or kind != "fold" or pc + 8 >= len(code):
+            continue
+        match code[pc + 1:pc + 9]:
+            case [
+                ("next", [end, elem, acc], _),
+                ("load", lhs, _), ("load", item, _), ("load" | "const" as source, value, _),
+                ("binary", "+" | "-" | "*" as symbol, _), ("binary", "+", _),
+                ("collect", ["fold", slot, start], _), ("end", "fold", _),
+            ] if (lhs == acc and item == elem == slot and start == pc + 1 and end == pc + 8
+                  and (source == "const" or value != acc)):
+                code[pc] = ("mapped_sum", (OPS[symbol], source, value, elem, end + 1), line)
+
+
+def image(data, *, optimize=True):
     """Load a trusted compiler image. Preserve record field and parameter order."""
     if data["format"] != FORMAT:
         raise ValueError("unsupported ai-lang bytecode version")
@@ -38,6 +55,8 @@ def image(data):
             elif op == "parse":
                 arg = type_tuple(arg)
             code.append((op, arg, line))
+        if optimize:
+            specialize_sums(code)
         functions[key] = SimpleNamespace(
             params=fields(fn["params"]), result=type_tuple(fn["result"]),
             generics=fn.get("generics", []),
@@ -166,7 +185,19 @@ class Machine:
                     else:
                         result = [x for x in items if operation(x, operand)]
                 stack.append(result)
-            elif op == "iter":
+            elif op in ("iter", "mapped_sum"):
+                if op == "mapped_sum":
+                    # The normal path preserves exact per-instruction budget errors.
+                    if remaining is None and type(stack[-1]) is int:
+                        operation, source, value, elem, pc = arg
+                        initial, items = stack.pop(), stack.pop()
+                        if source == "load" and value == elem:
+                            other = items
+                        else:
+                            other = repeat(local[value] if source == "load" else value)
+                        stack.append(sum(map(operation, items, other), initial))
+                        continue
+                    arg = "fold"
                 # Stack during a loop: [..., iterator, partial result].
                 initial = stack.pop() if arg == "fold" else []
                 stack.extend((iter(stack.pop()), initial))

@@ -1,8 +1,10 @@
 # ai-lang for VS Code
 
-Open a trusted local project folder. Install the 0.4.0 CLI on your
+Open a trusted local project folder. Install the 0.5.0 CLI on your
 PATH or set `ai-lang.executable` to its absolute path in your user settings.
 Use **Extensions → Install from VSIX** for the locally built package.
+Other editors can start `ai lsp` over stdio. The VS Code extension
+continues to use the compiler worker directly.
 
 The extension starts one local `ai check --editor-stream` process per
 project. On open, save and after a 300 ms pause in typing, it sends

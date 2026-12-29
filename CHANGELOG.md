@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.0 — 2026-12-29
+
+- Start a stdio language server with `ai lsp`. Request signatures, definitions,
+  completions, diagnostics and focused function context for unsaved edits.
+- Inspect execution with `ai debug`, function and line breakpoints, source
+  stepping, local variables, call stacks and ordered port replay.
+- Add `std:lists`, `std:math` and `std:dates`. Ship a tested read-only registry
+  with the website, accessible through `--registry public`.
+- Speed up simple mapped integer sums in the Python VM. Budgeted runs still
+  execute the original instructions. Language draft 0.3 and bytecode format 1
+  are unchanged.
+- Compare a batch of order reports with Python and JavaScript. Keep temporary
+  SDK sources out of concurrent project scans.
+
 ## 0.4.0 — 2026-12-29
 
 The tools implement language draft 0.3. The language and bytecode format

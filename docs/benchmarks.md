@@ -28,20 +28,39 @@ Run `.venv/bin/python -m tools.bench_vm` after setup. The script checks
 equal outputs and reports the median of seven warm calls per engine. It
 excludes parsing, checking, compilation and process startup.
 
-One local run (Linux x86-64, CPython 3.14.4, 2026-12-28), in milliseconds:
+One local run (Linux x86-64, CPython 3.14.4, 2026-12-29), in milliseconds.
+The two VM columns use identical bytecode with mapped sums disabled and enabled.
 
-| [Workload](../benchmarks/workloads.ai) | Reference | VM |
-|---|---:|---:|
-| `total(100000)` | 38.461 | 0.880 |
-| `pipeline(100000)` | 88.408 | 6.239 |
-| `calls(100000)` | 141.055 | 91.300 |
-| `fib(21)` | 52.063 | 55.181 |
+| [Workload](../benchmarks/workloads.ai) | Reference | Plain VM | Tuned VM |
+|---|---:|---:|---:|
+| `total(100000)` | 40.745 | 0.885 | 0.905 |
+| `pipeline(100000)` | 96.582 | 6.826 | 5.177 |
+| `calls(100000)` | 135.804 | 90.675 | 2.593 |
+| `fib(21)` | 55.306 | 58.369 | 58.869 |
 
 `total` uses a specialized reduction. `pipeline` uses specialized map,
 filter and reduction operations. `calls` can inline a small increment
-function. The recursive Fibonacci workload was slightly slower on the VM.
+function. Only `calls` matches the new optimization: an integer fold
+adds a simple arithmetic expression for each element. The budgeted VM
+uses the original instructions. Differences on the other rows reflect
+measurement noise. Recursive Fibonacci was slightly slower on the VM.
 These small workloads isolate individual implementation choices. Results
 vary with hardware, system load and Python version.
+
+## Order reporting
+
+Run `python -m tools.orders` with Node.js on `PATH`. Go enables the two
+native paths. The [example](../samples/orders/) validates quantities and
+prices, accumulates cents by SKU and returns the first error per order.
+The script checks every result against Python across 36 orders (388 lines),
+including repeated keys, Unicode, empty orders and invalid values. The
+generated amounts fit within JavaScript's safe integer range.
+
+One Linux x86-64 run on 2026-12-29 (median of five new processes, including
+startup and JSON I/O, excluding builds): Python 25.45 ms, Node.js 122.23 ms,
+ai-lang source 244.63 ms, Python VM 75.08 ms, native 27.95 ms, native VM
+18.85 ms. The source command also parses and checks the module. This
+measures a small batch on one host. It does not predict sustained throughput.
 
 ## Native programs compared with Python and PHP
 

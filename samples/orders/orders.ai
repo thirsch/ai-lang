@@ -1,0 +1,27 @@
+@orders;
+
+Line{sku:S,qty:I,cents:I};
+Report{units:I,cents:I,bySku:Dict[I]};
+
+add(r:Report,line:Line):Report!S={
+  line.sku==""=>err("missing sku");
+  line.qty<1=>err("invalid quantity");
+  line.cents<0=>err("negative price");
+  previous=case(lookup(r.bySku,line.sku)){some(v):v,none:0};
+  cost=line.qty*line.cents;
+  ok(Report{units:r.units+line.qty,cents:r.cents+cost,bySku:put(r.bySku,line.sku,previous+cost)})
+};
+#add(Report{units:0,cents:0,bySku:dict()},Line{sku:"x",qty:0,cents:2})=err("invalid quantity");
+
+report(lines:[Line]):Report!S={
+  empty=Report{units:0,cents:0,bySku:dict()};
+  ok(fold(lines,empty,r,line:add(r,line)?))
+};
+#report([])=ok(Report{units:0,cents:0,bySku:dict()});
+#report([Line{sku:"A",qty:2,cents:70},Line{sku:"A",qty:1,cents:30},Line{sku:"B",qty:1,cents:0}])=
+  ok(Report{units:4,cents:170,bySku:dict("A":170,"B":0)});
+#report([Line{sku:"",qty:2,cents:5},Line{sku:"B",qty:1,cents:-1}])=err("missing sku");
+#report([Line{sku:"B",qty:1,cents:-1}])=err("negative price");
+
+batch(orders:[[Line]]):[Report!S]=map(orders,lines:report(lines));
+#batch([[],[Line{sku:"a",qty:0,cents:2}]])=[ok(Report{units:0,cents:0,bySku:dict()}),err("invalid quantity")];

@@ -239,8 +239,13 @@ class Editor:
         self.bodies = {}
         self.sources = {}
 
-    def report(self, root, edits):
-        sources = overlays(packages.sources(root), edits)
+    def report(self, root, edits, *, new_files=()):
+        sources = packages.sources(root)
+        for path in new_files:
+            if not path.is_relative_to(root) or path.suffix != ".ai":
+                raise ValueError(f"{path}: outside the project source set")
+            sources.append((path, ""))
+        sources = overlays(sources, edits)
         if not sources:
             raise ValueError(f"{root}: no .ai files found")
         parsed = self.parsed.copy()
@@ -254,6 +259,7 @@ class Editor:
                   if key.partition("::")[0] in unchanged} if self.interfaces == interfaces else {}
         reused = len(bodies)
         check(Program(project), body_cache=bodies)
+        self.project = project
         self.bodies, self.interfaces, self.sources = bodies, interfaces, project.sources
         self.parsed = {source: parsed[source] for source in project.sources.values()}
         return dict(ok=True, modules=len(project.modules), diagnostics=[], symbols=symbols, reused=reused)
@@ -281,11 +287,14 @@ def main():
     version = Path(__file__).with_name("VERSION").read_text(encoding="ascii").strip()
     cli.add_argument("--version", action="version", version=f"ai-lang {version}")
     commands = cli.add_subparsers(dest="command", required=True)
+    lsp = commands.add_parser("lsp", help="serve the Language Server Protocol on stdin/stdout")
+    lsp.add_argument("source", type=Path, nargs="?", help="project (defaults to the client root)")
     new = commands.add_parser("init", help="create a project with an executable example")
     new.add_argument("directory", type=Path, nargs="?", default=Path("."))
     search = commands.add_parser("search", help="search a static package registry")
     search.add_argument("query", nargs="?", default="")
-    search.add_argument("--registry", default=os.environ.get("AI_REGISTRY"))
+    registry_options = dict(default=os.environ.get("AI_REGISTRY"), help="public, an HTTPS URL or a local directory")
+    search.add_argument("--registry", **registry_options)
     for operation, summary in (("add", "add a local, std: or name@version dependency"),
                                ("remove", "remove a dependency by name"),
                                ("lock", "refresh reviewed dependency hashes"),
@@ -297,7 +306,7 @@ def main():
         if operation in ("add", "remove"):
             sub.add_argument("dependency")
         if operation in ("add", "fetch", "lock"):
-            sub.add_argument("--registry", default=os.environ.get("AI_REGISTRY"))
+            sub.add_argument("--registry", **registry_options)
         if operation in ("vendor", "publish"):
             sub.add_argument("output", type=Path)
     vm_build = commands.add_parser("build-vm", help="build an independent native .pyz runner")
@@ -312,6 +321,7 @@ def main():
         "check": "validate syntax, types and effects", "ctx": "extract function context",
         "symbols": "print the project symbol index as JSON",
         "run": "execute a function (default: main::main)", "test": "execute inline examples",
+        "debug": "step through a function with source breakpoints and ordered replay",
         "build": "compile an entry point to a .pyz or a native executable",
         "serve": "start a local HTTP server", "transpile": "export PHP",
     }.items():
@@ -325,7 +335,7 @@ def main():
             mode.add_argument("--editor-stream", action="store_true", help="check successive editor snapshots, one JSON object per line")
         if command == "ctx":
             sub.add_argument("targets", nargs="+", metavar="module::function")
-        if command in ("run", "build"):
+        if command in ("run", "build", "debug"):
             sub.add_argument("function", nargs="?", default="main::main", metavar="module::function")
         if command == "build":
             sub.add_argument("-o", "--output", type=Path, help="output path (default: build/app.pyz)")
@@ -338,7 +348,10 @@ def main():
         if command in ("run", "test"):
             sub.add_argument("--vm", action="store_true", help="execute on the bytecode VM")
             sub.add_argument("--limit", type=int, help="maximum VM instructions per invocation (implies --vm)")
-        if command == "run":
+        if command == "debug":
+            sub.add_argument("-b", "--break", dest="breakpoints", action="append", default=[],
+                             metavar="MODULE::FUNCTION|MODULE:LINE")
+        if command in ("run", "debug"):
             sub.add_argument("args", nargs="?", default="[]", help="JSON array")
             sub.add_argument("--replay", default="[]", help="JSON array of [port,args,reply]")
         if command == "serve":
@@ -354,9 +367,14 @@ def main():
             sub.add_argument("--native-int", action="store_true",
                              help="use direct PHP arithmetic; all values must fit signed 64-bit integers")
     args = cli.parse_args()
+    if getattr(args, "registry", None) == "public":
+        args.registry = registry.PUBLIC
     if getattr(args, "editor", False):
         args.json = True
     try:
+        if args.command == "lsp":
+            from language_server import serve_stdio
+            return serve_stdio(args.source, Editor())
         if args.command == "init":
             return init(args.directory)
         if args.command == "build-vm":
@@ -397,6 +415,13 @@ def main():
             print(json.dumps(list(project.index())))
             return
         program = check(Program(project))
+        if args.command == "debug":
+            from debugger import debug
+            result = debug(program, project, args.function, json.loads(args.args),
+                           json.loads(args.replay), args.breakpoints)
+            if result is not None:
+                print(json.dumps(external(result), ensure_ascii=False, separators=(",", ":")))
+            return
         if args.command == "publish":
             data = packages.manifest(args.source)
             test(program)
